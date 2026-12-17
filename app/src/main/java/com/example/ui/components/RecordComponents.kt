@@ -84,3 +84,9 @@ fun maskBankAccount(account: String): String {
     if (trimmed.length <= 4) return trimmed
     return "•••• ${trimmed.takeLast(4)}"
 }
+
+fun maskAadhaarNumber(aadhaar: String): String {
+    val digits = aadhaar.filter { it.isDigit() }
+    if (digits.length <= 4) return aadhaar.trim()
+    return "XXXX XXXX ${digits.takeLast(4)}"
+}

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Person
@@ -106,6 +107,7 @@ fun PersonEditorScreen(
     var taluka by rememberSaveable { mutableStateOf("") }
     var village by rememberSaveable { mutableStateOf("") }
     var bankAccountNumber by rememberSaveable { mutableStateOf("") }
+    var aadhaarNumber by rememberSaveable { mutableStateOf("") }
     var photoPath by rememberSaveable { mutableStateOf<String?>(null) }
     var passbookPath by rememberSaveable { mutableStateOf<String?>(null) }
     var aadhaarPath by rememberSaveable { mutableStateOf<String?>(null) }
@@ -132,6 +134,7 @@ fun PersonEditorScreen(
                 taluka = p.taluka
                 village = p.village
                 bankAccountNumber = p.bankAccountNumber
+                aadhaarNumber = p.aadhaarNumber
                 photoPath = p.photoPath
                 passbookPath = p.passbookPath
                 aadhaarPath = p.aadhaarPath
@@ -272,6 +275,7 @@ fun PersonEditorScreen(
             taluka = taluka,
             village = village,
             bankAccountNumber = bankAccountNumber,
+            aadhaarNumber = aadhaarNumber,
             photoPath = photoPath,
             passbookPath = passbookPath,
             aadhaarPath = aadhaarPath,
@@ -467,13 +471,31 @@ fun PersonEditorScreen(
                         OutlinedTextField(
                             value = bankAccountNumber,
                             onValueChange = { bankAccountNumber = it },
-                            label = { Text("Bank Account Number") },
+                            label = { Text("Bank Account No") },
                             leadingIcon = { Icon(Icons.Default.AccountBalance, contentDescription = null) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("input_bank_account"),
+                        )
+
+                        OutlinedTextField(
+                            value = aadhaarNumber,
+                            onValueChange = { input ->
+                                val filtered = input.filter { it.isDigit() || it == ' ' || it == '-' }
+                                if (filtered.count { it.isDigit() } <= 12) {
+                                    aadhaarNumber = filtered
+                                }
+                            },
+                            label = { Text("Aadhaar Card No") },
+                            placeholder = { Text("12-digit Aadhaar number") },
+                            leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("input_aadhaar_number"),
                         )
 
                         HorizontalDivider()

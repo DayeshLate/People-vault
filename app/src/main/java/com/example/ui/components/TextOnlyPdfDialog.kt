@@ -77,7 +77,8 @@ fun TextOnlyPeoplePdfDialog(
                     p.village.lowercase().contains(q) ||
                     p.taluka.lowercase().contains(q) ||
                     p.district.lowercase().contains(q) ||
-                    p.bankAccountNumber.lowercase().contains(q)
+                    p.bankAccountNumber.lowercase().contains(q) ||
+                    p.aadhaarNumber.lowercase().contains(q)
             }
         }
     }
@@ -123,7 +124,7 @@ fun TextOnlyPeoplePdfDialog(
 
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Select the persons to include. Exports only text and numeric fields (Name, Phone, District, Taluka, Village, Bank A/C). Photos and scanned files are excluded.",
+                    text = "Select the persons to include. Exports only text and numeric fields (Name, Phone, District, Taluka, Village, Bank No, Aadhaar No). Photos and scanned files are excluded.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -251,9 +252,13 @@ fun TextOnlyPeoplePdfDialog(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }
-                                if (p.bankAccountNumber.isNotBlank()) {
+                                val numericSummary = buildList {
+                                    if (p.bankAccountNumber.isNotBlank()) add("Bank: ${p.bankAccountNumber}")
+                                    if (p.aadhaarNumber.isNotBlank()) add("Aadhaar: ${p.aadhaarNumber}")
+                                }.joinToString(" • ")
+                                if (numericSummary.isNotEmpty()) {
                                     Text(
-                                        text = "A/C: ${p.bankAccountNumber}",
+                                        text = numericSummary,
                                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFontFamily),
                                         color = MaterialTheme.colorScheme.secondary,
                                         maxLines = 1,

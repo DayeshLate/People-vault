@@ -11,6 +11,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -88,6 +91,7 @@ import com.example.R
 import com.example.data.local.PersonWithDocuments
 import com.example.ui.components.PersonAvatar
 import com.example.ui.components.TextOnlyPeoplePdfDialog
+import com.example.ui.components.maskAadhaarNumber
 import com.example.ui.components.maskBankAccount
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.viewmodel.VaultViewModel
@@ -323,7 +327,7 @@ fun RecordsListScreen(
                     onValueChange = viewModel::updateSearchQuery,
                     placeholder = {
                         Text(
-                            "Search name, phone, village, taluka, account...",
+                            "Search name, phone, village, bank/Aadhaar...",
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -490,7 +494,7 @@ fun RecordsListScreen(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun PersonRecordCard(
     record: PersonWithDocuments,
@@ -586,9 +590,9 @@ private fun PersonRecordCard(
 
                 Spacer(Modifier.height(6.dp))
 
-                Row(
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     if (person.phoneNumber.isNotBlank()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -618,6 +622,23 @@ private fun PersonRecordCard(
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 text = maskBankAccount(person.bankAccountNumber),
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = MonoFontFamily),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+
+                    if (person.aadhaarNumber.isNotBlank()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Default.Badge,
+                                contentDescription = null,
+                                modifier = Modifier.size(13.dp),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = maskAadhaarNumber(person.aadhaarNumber),
                                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = MonoFontFamily),
                                 color = MaterialTheme.colorScheme.onSurface,
                             )

@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -75,6 +77,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -129,8 +132,11 @@ fun PersonLandRecordsScreen(
         }
     }
 
+    val isKeyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
                 title = {
@@ -229,19 +235,21 @@ fun PersonLandRecordsScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            PrimaryTabRow(selectedTabIndex = mainModeTab) {
-                Tab(
-                    selected = mainModeTab == 0,
-                    onClick = { mainModeTab = 0 },
-                    text = { Text("Saved (${allLandDocs.size})") },
-                    modifier = Modifier.testTag("land_tab_saved"),
-                )
-                Tab(
-                    selected = mainModeTab == 1,
-                    onClick = { mainModeTab = 1 },
-                    text = { Text("Portal Web Scraper") },
-                    modifier = Modifier.testTag("land_tab_scraper"),
-                )
+            if (!(mainModeTab == 1 && isKeyboardOpen)) {
+                PrimaryTabRow(selectedTabIndex = mainModeTab) {
+                    Tab(
+                        selected = mainModeTab == 0,
+                        onClick = { mainModeTab = 0 },
+                        text = { Text("Saved (${allLandDocs.size})") },
+                        modifier = Modifier.testTag("land_tab_saved"),
+                    )
+                    Tab(
+                        selected = mainModeTab == 1,
+                        onClick = { mainModeTab = 1 },
+                        text = { Text("Portal Web Scraper") },
+                        modifier = Modifier.testTag("land_tab_scraper"),
+                    )
+                }
             }
 
             if (mainModeTab == 1) {

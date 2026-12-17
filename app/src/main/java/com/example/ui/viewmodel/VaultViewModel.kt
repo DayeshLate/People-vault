@@ -112,6 +112,7 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
                 p.taluka.lowercase().contains(q) ||
                 p.village.lowercase().contains(q) ||
                 p.bankAccountNumber.lowercase().contains(q) ||
+                p.aadhaarNumber.lowercase().contains(q) ||
                 item.documents.any { it.title.lowercase().contains(q) }
             matchesDistrict && matchesTaluka && matchesQuery
         }
@@ -330,6 +331,7 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
         taluka: String,
         village: String,
         bankAccountNumber: String,
+        aadhaarNumber: String,
         photoPath: String?,
         passbookPath: String?,
         aadhaarPath: String?,
@@ -350,6 +352,7 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
                     taluka = taluka,
                     village = village,
                     bankAccountNumber = bankAccountNumber,
+                    aadhaarNumber = aadhaarNumber,
                     photoPath = photoPath,
                     passbookPath = passbookPath,
                     aadhaarPath = aadhaarPath,

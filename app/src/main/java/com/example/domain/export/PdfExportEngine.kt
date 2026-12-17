@@ -239,7 +239,7 @@ class PdfExportEngine(
             val locationLine = "District: ${p.district.ifBlank { "—" }}   •   Taluka: ${p.taluka.ifBlank { "—" }}   •   Village: ${p.village.ifBlank { "—" }}"
             val locationLayout = buildStaticLayout(locationLine, bodyPaint, textWidth)
 
-            val bankLine = "Bank A/C: ${p.bankAccountNumber.ifBlank { "—" }}"
+            val bankLine = "Bank No: ${p.bankAccountNumber.ifBlank { "—" }}   •   Aadhaar No: ${p.aadhaarNumber.ifBlank { "—" }}"
             val bankLayout = buildStaticLayout(bankLine, monoPaint, textWidth)
 
             val refsText = if (includeLandRefs) {
@@ -542,13 +542,17 @@ class PdfExportEngine(
 
             currentY += 104f
 
-            // Banking section
+            // Banking & Aadhaar section
             val bankRect = RectF(MARGIN, currentY, PAGE_WIDTH - MARGIN, currentY + 76f)
             canvas.drawRoundRect(bankRect, 8f, 8f, cardFillPaint)
             canvas.drawRoundRect(bankRect, 8f, 8f, borderPaint)
 
-            canvas.drawText("BANK ACCOUNT NUMBER", MARGIN + 14f, currentY + 24f, labelPaint)
+            val halfWidth = CONTENT_WIDTH / 2f
+            canvas.drawText("BANK ACCOUNT NO", MARGIN + 14f, currentY + 24f, labelPaint)
             canvas.drawText(person.bankAccountNumber.ifBlank { "—" }, MARGIN + 14f, currentY + 46f, monoPaint)
+
+            canvas.drawText("AADHAAR CARD NO", MARGIN + halfWidth + 8f, currentY + 24f, labelPaint)
+            canvas.drawText(person.aadhaarNumber.ifBlank { "—" }, MARGIN + halfWidth + 8f, currentY + 46f, monoPaint)
 
             currentY += 96f
 

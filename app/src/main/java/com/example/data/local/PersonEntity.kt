@@ -25,6 +25,7 @@ data class PersonEntity(
     val taluka: String,
     val village: String,
     val bankAccountNumber: String,
+    val aadhaarNumber: String = "",
     val photoPath: String? = null,
     val passbookPath: String? = null,
     val aadhaarPath: String? = null,

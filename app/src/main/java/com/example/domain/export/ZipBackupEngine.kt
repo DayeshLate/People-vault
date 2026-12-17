@@ -37,6 +37,7 @@ data class BackupPerson(
     val taluka: String,
     val village: String,
     val bankAccountNumber: String,
+    val aadhaarNumber: String = "",
     val photoPath: String? = null,
     val passbookPath: String? = null,
     val aadhaarPath: String? = null,
@@ -88,7 +89,7 @@ class ZipBackupEngine(
                 activeRecords.forEachIndexed { index, record ->
                     val cfg = selections[record.person.id] ?: PersonSelectionConfig.selectAllFor(record)
                     val safeName = MediaStorageManager.sanitizeSegment(record.person.name)
-                    val folder = "${String.format("%02d", index + 1)}_$safeName"
+                    val folder = "${String.format(java.util.Locale.US, "%02d", index + 1)}_$safeName"
 
                     // 1. Details PDF (with selected summary for that person)
                     if (cfg.includeDetails) {
@@ -213,6 +214,7 @@ class ZipBackupEngine(
                     taluka = record.person.taluka,
                     village = record.person.village,
                     bankAccountNumber = record.person.bankAccountNumber,
+                    aadhaarNumber = record.person.aadhaarNumber,
                     photoPath = record.person.photoPath,
                     passbookPath = record.person.passbookPath,
                     aadhaarPath = record.person.aadhaarPath,
@@ -324,6 +326,7 @@ class ZipBackupEngine(
                 taluka = bp.taluka,
                 village = bp.village,
                 bankAccountNumber = bp.bankAccountNumber,
+                aadhaarNumber = bp.aadhaarNumber,
                 photoPath = bp.photoPath,
                 passbookPath = bp.passbookPath,
                 aadhaarPath = bp.aadhaarPath,

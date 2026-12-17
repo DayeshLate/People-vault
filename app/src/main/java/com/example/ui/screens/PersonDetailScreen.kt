@@ -84,6 +84,7 @@ import com.example.data.storage.MediaStorageManager
 import com.example.ui.components.PersonAvatar
 import com.example.ui.components.TitledDocumentImportDialog
 import com.example.ui.components.formatFileSize
+import com.example.ui.components.maskAadhaarNumber
 import com.example.ui.components.maskBankAccount
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.viewmodel.VaultViewModel
@@ -106,6 +107,7 @@ fun PersonDetailScreen(
     val record = recordState
 
     var showFullAccount by remember { mutableStateOf(false) }
+    var showFullAadhaar by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
     var showDeletePersonDialog by remember { mutableStateOf(false) }
     var showAddTitledDocDialog by remember { mutableStateOf(false) }
@@ -362,8 +364,8 @@ fun PersonDetailScreen(
                                 )
                                 Spacer(Modifier.width(10.dp))
                                 Column {
-                                    Text(
-                                        text = "Bank Account Number",
+                                Text(
+                                        text = "Bank Account No",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -391,6 +393,57 @@ fun PersonDetailScreen(
                                         onClick = { copyText(context, "Bank Account", person.bankAccountNumber) },
                                     ) {
                                         Icon(Icons.Default.ContentCopy, contentDescription = "Copy bank account number")
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(
+                                    Icons.Default.Badge,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = "Aadhaar Card No",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        text = if (person.aadhaarNumber.isBlank()) {
+                                            "—"
+                                        } else if (showFullAadhaar) {
+                                            person.aadhaarNumber
+                                        } else {
+                                            maskAadhaarNumber(person.aadhaarNumber)
+                                        },
+                                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = MonoFontFamily),
+                                    )
+                                }
+                            }
+                            if (person.aadhaarNumber.isNotBlank()) {
+                                Row {
+                                    IconButton(onClick = { showFullAadhaar = !showFullAadhaar }) {
+                                        Icon(
+                                            imageVector = if (showFullAadhaar) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                            contentDescription = if (showFullAadhaar) "Hide Aadhaar number" else "Show Aadhaar number",
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { copyText(context, "Aadhaar Card No", person.aadhaarNumber) },
+                                    ) {
+                                        Icon(Icons.Default.ContentCopy, contentDescription = "Copy Aadhaar card number")
                                     }
                                 }
                             }
@@ -585,6 +638,7 @@ fun PersonDetailScreen(
                         taluka = record.person.taluka,
                         village = record.person.village,
                         bankAccountNumber = record.person.bankAccountNumber,
+                        aadhaarNumber = record.person.aadhaarNumber,
                         photoPath = record.person.photoPath,
                         passbookPath = record.person.passbookPath,
                         aadhaarPath = record.person.aadhaarPath,
