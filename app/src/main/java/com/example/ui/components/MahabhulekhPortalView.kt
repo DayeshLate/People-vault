@@ -79,7 +79,7 @@ import com.example.ui.viewmodel.VaultViewModel
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-@SuppressLint("SetJavaScriptEnabled")
+@SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
 @Composable
 fun MahabhulekhPortalView(
     record: PersonWithDocuments,
@@ -112,7 +112,7 @@ fun MahabhulekhPortalView(
     val latestInspection by rememberUpdatedState(scrapeInspection)
     val latestAutoFill by rememberUpdatedState(autoFillOnLoad)
 
-    val jsBridge = remember {
+    val jsBridge: MahabhulekhJsBridge = remember {
         MahabhulekhJsBridge(
             onAutoFillStatus = { msg ->
                 scope.launch {
