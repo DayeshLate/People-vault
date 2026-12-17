@@ -1,0 +1,687 @@
+package com.example.ui.components
+
+import android.annotation.SuppressLint
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.view.View
+import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.TravelExplore
+import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.example.data.local.PersonDocumentEntity
+import com.example.data.local.PersonWithDocuments
+import com.example.domain.scraper.MahabhulekhJsBridge
+import com.example.domain.scraper.MahabhulekhWebScraper
+import com.example.domain.scraper.PortalTarget
+import com.example.domain.scraper.ScrapeInspectionResult
+import com.example.ui.viewmodel.VaultViewModel
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun MahabhulekhPortalView(
+    record: PersonWithDocuments,
+    initialPortal: PortalTarget,
+    viewModel: VaultViewModel,
+    onSavedExtract: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val currentRecord by rememberUpdatedState(record)
+
+    var activePortal by remember(initialPortal) { mutableStateOf(initialPortal) }
+    var targetCategory by remember { mutableStateOf(PersonDocumentEntity.CATEGORY_7_12) }
+    var loadProgress by remember { mutableIntStateOf(0) }
+    var currentUrl by remember(initialPortal) { mutableStateOf(initialPortal.homeUrl) }
+    var canGoBack by remember { mutableStateOf(false) }
+    var canGoForward by remember { mutableStateOf(false) }
+    var statusBanner by remember { mutableStateOf("Loading ${initialPortal.title}...") }
+    var scrapeInspection by remember { mutableStateOf(ScrapeInspectionResult()) }
+    val autoFillOnLoad by remember { mutableStateOf(true) }
+
+    var webViewInstanceKey by remember { mutableIntStateOf(0) }
+    var useSoftwareLayer by remember { mutableStateOf(false) }
+    var rendererCrashCount by remember { mutableIntStateOf(0) }
+    var rendererFailedState by remember { mutableStateOf(false) }
+
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+
+    val latestCategory by rememberUpdatedState(targetCategory)
+    val latestInspection by rememberUpdatedState(scrapeInspection)
+    val latestAutoFill by rememberUpdatedState(autoFillOnLoad)
+
+    val jsBridge = remember {
+        MahabhulekhJsBridge(
+            onAutoFillStatus = { msg ->
+                scope.launch {
+                    statusBanner = msg
+                }
+            },
+            onScrapeInspection = { result ->
+                scope.launch {
+                    scrapeInspection = result
+                    if (result.statusMessage.isNotBlank()) {
+                        statusBanner = result.statusMessage
+                    }
+                }
+            },
+            onCapturedBlobBase64 = { base64, mime, fileName ->
+                scope.launch {
+                    val rec = currentRecord
+                    viewModel.saveCapturedPortalBlob(
+                        record = rec,
+                        base64Data = base64,
+                        mimeType = mime,
+                        suggestedFileName = fileName,
+                        category = latestCategory,
+                        referenceNumber = latestInspection.referenceNumber,
+                    )
+                    statusBanner = "Captured file directly from portal"
+                }
+            },
+        )
+    }
+
+    BackHandler(enabled = canGoBack && !rendererFailedState) {
+        webViewRef?.goBack()
+    }
+
+    DisposableEffect(webViewInstanceKey) {
+        onDispose {
+            webViewRef?.apply {
+                stopLoading()
+                removeJavascriptInterface("MahabhulekhBridge")
+                destroy()
+            }
+            webViewRef = null
+        }
+    }
+
+    LaunchedEffect(activePortal) {
+        val web = webViewRef ?: return@LaunchedEffect
+        val targetUrl = activePortal.homeUrl
+        if (currentUrl != targetUrl && web.url != targetUrl) {
+            currentUrl = targetUrl
+            statusBanner = "Opening ${activePortal.title}..."
+            web.loadUrl(targetUrl)
+        }
+    }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        // Portal & Scrape Controls Header
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            tonalElevation = 1.dp,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                // Row 1: Portal Switcher + 7/12 vs 8A mode
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FilterChip(
+                        selected = activePortal == PortalTarget.MAHABHULEKH,
+                        onClick = {
+                            rendererFailedState = false
+                            activePortal = PortalTarget.MAHABHULEKH
+                            currentUrl = PortalTarget.MAHABHULEKH.homeUrl
+                            webViewRef?.loadUrl(PortalTarget.MAHABHULEKH.homeUrl)
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Default.Language, contentDescription = null, modifier = Modifier.size(16.dp))
+                        },
+                        label = { Text("Mahabhulekh") },
+                        modifier = Modifier.testTag("portal_tab_mahabhulekh"),
+                    )
+                    FilterChip(
+                        selected = activePortal == PortalTarget.DIGITAL_SATBARA,
+                        onClick = {
+                            rendererFailedState = false
+                            activePortal = PortalTarget.DIGITAL_SATBARA
+                            currentUrl = PortalTarget.DIGITAL_SATBARA.homeUrl
+                            webViewRef?.loadUrl(PortalTarget.DIGITAL_SATBARA.homeUrl)
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Default.TravelExplore, contentDescription = null, modifier = Modifier.size(16.dp))
+                        },
+                        label = { Text("Digital Satbara") },
+                        modifier = Modifier.testTag("portal_tab_digital_satbara"),
+                    )
+                    FilterChip(
+                        selected = targetCategory == PersonDocumentEntity.CATEGORY_7_12,
+                        onClick = {
+                            targetCategory = PersonDocumentEntity.CATEGORY_7_12
+                            webViewRef?.evaluateJavascript(
+                                MahabhulekhWebScraper.buildAutoFillScript(currentRecord.person, PersonDocumentEntity.CATEGORY_7_12),
+                                null,
+                            )
+                        },
+                        label = { Text("7/12") },
+                        modifier = Modifier.testTag("scraper_mode_712"),
+                    )
+                    FilterChip(
+                        selected = targetCategory == PersonDocumentEntity.CATEGORY_8_A,
+                        onClick = {
+                            targetCategory = PersonDocumentEntity.CATEGORY_8_A
+                            webViewRef?.evaluateJavascript(
+                                MahabhulekhWebScraper.buildAutoFillScript(currentRecord.person, PersonDocumentEntity.CATEGORY_8_A),
+                                null,
+                            )
+                        },
+                        label = { Text("8A") },
+                        modifier = Modifier.testTag("scraper_mode_8a"),
+                    )
+                }
+
+                // Row 2: Scraper Actions + Browser Nav
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FilledTonalButton(
+                        onClick = {
+                            val web = webViewRef ?: return@FilledTonalButton
+                            statusBanner = "Auto-filling ${record.person.name}'s location & name..."
+                            web.evaluateJavascript(
+                                MahabhulekhWebScraper.buildAutoFillScript(currentRecord.person, targetCategory),
+                                null,
+                            )
+                        },
+                        enabled = !rendererFailedState,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("scraper_autofill_btn"),
+                    ) {
+                        Icon(Icons.Default.AutoFixHigh, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Auto-Fill", maxLines = 1)
+                    }
+
+                    Button(
+                        onClick = {
+                            val web = webViewRef ?: return@Button
+                            web.evaluateJavascript(MahabhulekhWebScraper.buildScrapeInspectionScript(), null)
+                            val bitmap = captureWebViewContentBitmap(web)
+                            if (bitmap != null) {
+                                val resolvedCat = if (scrapeInspection.hasExtract) {
+                                    scrapeInspection.detectedCategory
+                                } else {
+                                    targetCategory
+                                }
+                                viewModel.saveScrapedWebExtractBitmapAsPdf(
+                                    record = currentRecord,
+                                    bitmap = bitmap,
+                                    category = resolvedCat,
+                                    referenceNumber = scrapeInspection.referenceNumber,
+                                    sourcePortalName = activePortal.title,
+                                    onSaved = { onSavedExtract() },
+                                )
+                            } else {
+                                statusBanner = "Page is still rendering — wait a moment and tap Scrape & Save again"
+                            }
+                        },
+                        enabled = !rendererFailedState,
+                        modifier = Modifier
+                            .weight(1.2f)
+                            .testTag("scraper_capture_save_btn"),
+                    ) {
+                        Icon(Icons.Default.DownloadDone, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Scrape & Save", maxLines = 1)
+                    }
+
+                    IconButton(
+                        onClick = { webViewRef?.goBack() },
+                        enabled = canGoBack && !rendererFailedState,
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Portal Back")
+                    }
+                    IconButton(
+                        onClick = { webViewRef?.goForward() },
+                        enabled = canGoForward && !rendererFailedState,
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Portal Forward")
+                    }
+                    IconButton(
+                        onClick = {
+                            if (rendererFailedState) {
+                                rendererFailedState = false
+                                rendererCrashCount = 0
+                                webViewInstanceKey++
+                            } else if (activePortal == PortalTarget.MAHABHULEKH) {
+                                currentUrl = PortalTarget.MAHABHULEKH.konkanUrl
+                                webViewRef?.loadUrl(PortalTarget.MAHABHULEKH.konkanUrl)
+                            } else {
+                                webViewRef?.reload()
+                            }
+                        },
+                    ) {
+                        Icon(
+                            if (activePortal == PortalTarget.MAHABHULEKH && !rendererFailedState) Icons.Default.Home else Icons.Default.Refresh,
+                            contentDescription = "Konkan Home / Reload",
+                        )
+                    }
+                }
+
+                // Live Scraper Status Banner
+                Surface(
+                    color = if (scrapeInspection.hasExtract) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLowest
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = statusBanner,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (scrapeInspection.hasExtract) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
+                // Scraped Village Results Quick Picker
+                if (scrapeInspection.scrapedMatches.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        scrapeInspection.scrapedMatches.forEach { item ->
+                            AssistChip(
+                                onClick = {
+                                    val qHint = JSONObject.quote(item.elementHint)
+                                    val qVal = JSONObject.quote(item.value)
+                                    val selectJs = """
+                                        (function() {
+                                            var hint = $qHint;
+                                            var val = $qVal;
+                                            if (hint.indexOf('row_') === 0) {
+                                                var idx = parseInt(hint.substring(4), 10);
+                                                var rows = document.querySelectorAll('table tr');
+                                                var row = rows[idx];
+                                                if (row) {
+                                                    var clickEl = row.querySelector('a, input[type="radio"], button');
+                                                    if (clickEl) { clickEl.click(); }
+                                                }
+                                            } else {
+                                                var sel = document.getElementById(hint) || document.getElementsByName(hint)[0];
+                                                if (sel) {
+                                                    sel.value = val;
+                                                    sel.dispatchEvent(new Event('change', { bubbles: true }));
+                                                }
+                                            }
+                                        })();
+                                    """.trimIndent()
+                                    webViewRef?.evaluateJavascript(selectJs, null)
+                                },
+                                label = { Text(item.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (loadProgress in 1..99 && !rendererFailedState) {
+            LinearProgressIndicator(
+                progress = { loadProgress / 100f },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp),
+            )
+        }
+
+        // Embedded Hardened Portal WebView with Renderer Crash Recovery
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            if (rendererFailedState) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                        ),
+                        shape = MaterialTheme.shapes.large,
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(
+                                Icons.Default.WarningAmber,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(40.dp),
+                            )
+                            Text(
+                                text = "Portal page reset to protect memory",
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                text = "The browser renderer stopped while loading ${activePortal.title}. Tap below to reload safely.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Button(
+                                onClick = {
+                                    rendererFailedState = false
+                                    rendererCrashCount = 0
+                                    useSoftwareLayer = true
+                                    webViewInstanceKey++
+                                },
+                            ) {
+                                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Reload Portal")
+                            }
+                        }
+                    }
+                }
+            } else {
+                key(webViewInstanceKey) {
+                    val startUrl = remember(webViewInstanceKey) {
+                        if (MahabhulekhWebScraper.isAllowedPortalUri(Uri.parse(currentUrl))) {
+                            currentUrl
+                        } else {
+                            activePortal.homeUrl
+                        }
+                    }
+                    AndroidView(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("mahabhulekh_webview"),
+                        factory = { ctx ->
+                            WebView(ctx).apply {
+                                if (useSoftwareLayer) {
+                                    setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+                                }
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                    setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
+                                }
+
+                                val cookieManager = CookieManager.getInstance()
+                                cookieManager.setAcceptCookie(true)
+                                cookieManager.setAcceptThirdPartyCookies(this, false)
+
+                                settings.apply {
+                                    javaScriptEnabled = true
+                                    domStorageEnabled = true
+                                    allowFileAccess = false
+                                    allowContentAccess = false
+                                    @Suppress("DEPRECATION")
+                                    allowFileAccessFromFileURLs = false
+                                    @Suppress("DEPRECATION")
+                                    allowUniversalAccessFromFileURLs = false
+                                    mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                        // Avoid unseeded Chromium SafeBrowsing/Variations checks on emulators
+                                        safeBrowsingEnabled = false
+                                    }
+                                    loadWithOverviewMode = true
+                                    useWideViewPort = true
+                                    builtInZoomControls = true
+                                    displayZoomControls = false
+                                    setSupportMultipleWindows(false)
+                                    javaScriptCanOpenWindowsAutomatically = true
+                                }
+
+                                addJavascriptInterface(jsBridge, "MahabhulekhBridge")
+
+                                webChromeClient = object : WebChromeClient() {
+                                    override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                                        loadProgress = newProgress
+                                    }
+                                }
+
+                                webViewClient = object : WebViewClient() {
+                                    override fun shouldOverrideUrlLoading(
+                                        view: WebView?,
+                                        request: WebResourceRequest?,
+                                    ): Boolean {
+                                        val uri = request?.url
+                                        if (!MahabhulekhWebScraper.isAllowedPortalUri(uri)) {
+                                            statusBanner = "Blocked navigation outside official Maharashtra portal"
+                                            return true
+                                        }
+                                        return false
+                                    }
+
+                                    override fun onPageFinished(view: WebView?, url: String?) {
+                                        super.onPageFinished(view, url)
+                                        val web = view ?: return
+                                        currentUrl = url ?: currentUrl
+                                        canGoBack = web.canGoBack()
+                                        canGoForward = web.canGoForward()
+
+                                        web.evaluateJavascript(MahabhulekhWebScraper.buildBlobCaptureHookScript(), null)
+                                        if (latestAutoFill) {
+                                            web.evaluateJavascript(
+                                                MahabhulekhWebScraper.buildAutoFillScript(currentRecord.person, latestCategory),
+                                                null,
+                                            )
+                                        }
+                                        web.evaluateJavascript(MahabhulekhWebScraper.buildScrapeInspectionScript(), null)
+                                    }
+
+                                    override fun onReceivedError(
+                                        view: WebView?,
+                                        request: WebResourceRequest?,
+                                        error: WebResourceError?,
+                                    ) {
+                                        super.onReceivedError(view, request, error)
+                                        if (request?.isForMainFrame == true) {
+                                            val desc = error?.description?.toString().orEmpty()
+                                            statusBanner = if (desc.isNotBlank()) {
+                                                "Portal load error: $desc"
+                                            } else {
+                                                "Unable to reach ${activePortal.title} — check connection and reload"
+                                            }
+                                        }
+                                    }
+
+                                    override fun onRenderProcessGone(
+                                        view: WebView?,
+                                        detail: RenderProcessGoneDetail?,
+                                    ): Boolean {
+                                        // Cleanly destroy the crashed renderer WebView and recover automatically
+                                        webViewRef = null
+                                        runCatching {
+                                            view?.stopLoading()
+                                            view?.removeJavascriptInterface("MahabhulekhBridge")
+                                            view?.destroy()
+                                        }
+                                        scope.launch {
+                                            val nextCrashes = rendererCrashCount + 1
+                                            rendererCrashCount = nextCrashes
+                                            if (nextCrashes <= 2) {
+                                                useSoftwareLayer = true
+                                                statusBanner = "Recovering portal renderer..."
+                                                webViewInstanceKey++
+                                            } else {
+                                                rendererFailedState = true
+                                                statusBanner = "Portal renderer stopped — tap Reload Portal"
+                                            }
+                                        }
+                                        return true
+                                    }
+                                }
+
+                                setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+                                    if (url.startsWith("blob:", ignoreCase = true)) {
+                                        val qBlob = JSONObject.quote(url)
+                                        evaluateJavascript(
+                                            """
+                                            (function() {
+                                                var b = window.__rvBlobRegistry && window.__rvBlobRegistry[$qBlob];
+                                                if (b) {
+                                                    var r = new FileReader();
+                                                    r.onloadend = function() {
+                                                        var res = r.result || '';
+                                                        var idx = res.indexOf(',');
+                                                        if (idx > -1 && window.MahabhulekhBridge) {
+                                                            window.MahabhulekhBridge.receiveBlobData(res.substring(idx + 1), b.type || 'application/pdf', 'portal_extract.pdf');
+                                                        }
+                                                    };
+                                                    r.readAsDataURL(b);
+                                                }
+                                            })();
+                                            """.trimIndent(),
+                                            null,
+                                        )
+                                    } else if (MahabhulekhWebScraper.isAllowedPortalUri(Uri.parse(url))) {
+                                        viewModel.downloadPortalUrlToPersonDocuments(
+                                            record = currentRecord,
+                                            urlString = url,
+                                            userAgent = userAgent,
+                                            contentDisposition = contentDisposition,
+                                            mimeTypeHint = mimeType,
+                                            category = latestCategory,
+                                            referenceNumber = latestInspection.referenceNumber,
+                                        )
+                                    } else {
+                                        statusBanner = "Blocked download from unverified external host"
+                                    }
+                                }
+
+                                loadUrl(startUrl)
+                                webViewRef = this
+                            }
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun captureWebViewContentBitmap(webView: WebView): Bitmap? {
+    val widthPx = webView.width
+    val viewHeightPx = webView.height
+    if (widthPx <= 0 || viewHeightPx <= 0) return null
+
+    @Suppress("DEPRECATION")
+    val scaledContentHeight = (webView.contentHeight * webView.scale).toInt()
+        .coerceIn(viewHeightPx, 4800)
+
+    val downScale = if (widthPx > 960) 960f / widthPx.toFloat() else 1f
+    val outWidth = (widthPx * downScale).toInt().coerceAtLeast(320)
+    val outHeight = (scaledContentHeight * downScale).toInt().coerceAtLeast(240)
+
+    val origScrollX = webView.scrollX
+    val origScrollY = webView.scrollY
+
+    return runCatching {
+        val bitmap = Bitmap.createBitmap(outWidth, outHeight, Bitmap.Config.RGB_565)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.WHITE)
+
+        var y = 0
+        while (y < scaledContentHeight) {
+            webView.scrollTo(0, y)
+            canvas.save()
+            canvas.scale(downScale, downScale)
+            canvas.clipRect(0f, y.toFloat(), widthPx.toFloat(), (y + viewHeightPx).toFloat())
+            canvas.translate(0f, y.toFloat())
+            webView.draw(canvas)
+            canvas.restore()
+            y += viewHeightPx
+        }
+        webView.scrollTo(origScrollX, origScrollY)
+        bitmap
+    }.onFailure {
+        webView.scrollTo(origScrollX, origScrollY)
+    }.getOrNull()
+}

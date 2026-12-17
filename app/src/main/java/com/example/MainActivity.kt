@@ -1,0 +1,304 @@
+package com.example
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountTree
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.Contacts
+import androidx.compose.material.icons.outlined.AccountTree
+import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.Contacts
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.example.ui.navigation.BackupRoute
+import com.example.ui.navigation.BatchCenterRoute
+import com.example.ui.navigation.DocumentViewerRoute
+import com.example.ui.navigation.PersonDetailRoute
+import com.example.ui.navigation.PersonEditorRoute
+import com.example.ui.navigation.PersonLandRecordsRoute
+import com.example.ui.navigation.RecordsRoute
+import com.example.ui.screens.BackupScreen
+import com.example.ui.screens.BatchCenterScreen
+import com.example.ui.screens.DocumentViewerScreen
+import com.example.ui.screens.PersonDetailScreen
+import com.example.ui.screens.PersonEditorScreen
+import com.example.ui.screens.PersonLandRecordsScreen
+import com.example.ui.screens.RecordsListScreen
+import com.example.ui.theme.RecordVaultTheme
+import com.example.ui.viewmodel.VaultViewModel
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            RecordVaultTheme {
+                RecordVaultApp()
+            }
+        }
+    }
+}
+
+private data class TopLevelDestination(
+    val label: String,
+    val route: Any,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+    val testTag: String,
+)
+
+@Composable
+fun RecordVaultApp(
+    viewModel: VaultViewModel = viewModel(),
+) {
+    val navController = rememberNavController()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        viewModel.snackbarEvents.collect { msg ->
+            snackbarHostState.showSnackbar(msg)
+        }
+    }
+
+    val destinations = remember {
+        listOf(
+            TopLevelDestination(
+                label = "Records",
+                route = RecordsRoute,
+                selectedIcon = Icons.Filled.Contacts,
+                unselectedIcon = Icons.Outlined.Contacts,
+                testTag = "nav_records",
+            ),
+            TopLevelDestination(
+                label = "Print & ZIP",
+                route = BatchCenterRoute,
+                selectedIcon = Icons.Filled.AccountTree,
+                unselectedIcon = Icons.Outlined.AccountTree,
+                testTag = "nav_batch",
+            ),
+            TopLevelDestination(
+                label = "Backup",
+                route = BackupRoute,
+                selectedIcon = Icons.Filled.Backup,
+                unselectedIcon = Icons.Outlined.Backup,
+                testTag = "nav_backup",
+            ),
+        )
+    }
+
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = navBackStackEntry?.destination
+    val isTopLevel = currentDestination == null ||
+        currentDestination.hasRoute<RecordsRoute>() ||
+        currentDestination.hasRoute<BatchCenterRoute>() ||
+        currentDestination.hasRoute<BackupRoute>()
+
+    fun navigateTopLevel(route: Any) {
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useRail = maxWidth >= 600.dp
+
+        Scaffold(
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            contentWindowInsets = WindowInsets.safeDrawing,
+            bottomBar = {
+                if (isTopLevel && !useRail) {
+                    NavigationBar(windowInsets = WindowInsets.navigationBars) {
+                        destinations.forEach { dest ->
+                            val selected = when (dest.route) {
+                                is RecordsRoute -> currentDestination?.hasRoute<RecordsRoute>() == true
+                                is BatchCenterRoute -> currentDestination?.hasRoute<BatchCenterRoute>() == true
+                                is BackupRoute -> currentDestination?.hasRoute<BackupRoute>() == true
+                                else -> false
+                            }
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { navigateTopLevel(dest.route) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                        contentDescription = dest.label,
+                                    )
+                                },
+                                label = { Text(dest.label) },
+                                modifier = Modifier.testTag(dest.testTag),
+                            )
+                        }
+                    }
+                }
+            },
+        ) { innerPadding ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            ) {
+                if (isTopLevel && useRail) {
+                    NavigationRail {
+                        destinations.forEach { dest ->
+                            val selected = when (dest.route) {
+                                is RecordsRoute -> currentDestination?.hasRoute<RecordsRoute>() == true
+                                is BatchCenterRoute -> currentDestination?.hasRoute<BatchCenterRoute>() == true
+                                is BackupRoute -> currentDestination?.hasRoute<BackupRoute>() == true
+                                else -> false
+                            }
+                            NavigationRailItem(
+                                selected = selected,
+                                onClick = { navigateTopLevel(dest.route) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                        contentDescription = dest.label,
+                                    )
+                                },
+                                label = { Text(dest.label) },
+                                modifier = Modifier.testTag(dest.testTag),
+                            )
+                        }
+                    }
+                }
+
+                Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+                    NavHost(
+                        navController = navController,
+                        startDestination = RecordsRoute,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        composable<RecordsRoute> {
+                            RecordsListScreen(
+                                viewModel = viewModel,
+                                onAddPerson = { navController.navigate(PersonEditorRoute(personId = null)) },
+                                onOpenDetail = { id -> navController.navigate(PersonDetailRoute(personId = id)) },
+                                onEditPerson = { id -> navController.navigate(PersonEditorRoute(personId = id)) },
+                                onOpenLandRecords = { id -> navController.navigate(PersonLandRecordsRoute(personId = id)) },
+                                onOpenBatchWithSelection = { ids ->
+                                    viewModel.preselectInBatchCenter(ids)
+                                    navigateTopLevel(BatchCenterRoute)
+                                },
+                            )
+                        }
+                        composable<BatchCenterRoute> {
+                            BatchCenterScreen(viewModel = viewModel)
+                        }
+                        composable<BackupRoute> {
+                            BackupScreen(viewModel = viewModel)
+                        }
+                        composable<PersonDetailRoute> { entry ->
+                            val args = entry.toRoute<PersonDetailRoute>()
+                            PersonDetailScreen(
+                                personId = args.personId,
+                                viewModel = viewModel,
+                                onNavigateBack = { navController.popBackStack() },
+                                onEditPerson = { id -> navController.navigate(PersonEditorRoute(personId = id)) },
+                                onOpenLandRecords = { id -> navController.navigate(PersonLandRecordsRoute(personId = id)) },
+                                onOpenDocumentViewer = { title, relPath, mime ->
+                                    navController.navigate(
+                                        DocumentViewerRoute(
+                                            title = title,
+                                            relativePath = relPath,
+                                            mimeType = mime,
+                                        )
+                                    )
+                                },
+                            )
+                        }
+                        composable<PersonLandRecordsRoute> { entry ->
+                            val args = entry.toRoute<PersonLandRecordsRoute>()
+                            PersonLandRecordsScreen(
+                                personId = args.personId,
+                                viewModel = viewModel,
+                                onNavigateBack = { navController.popBackStack() },
+                                onOpenDocumentViewer = { title, relPath, mime ->
+                                    navController.navigate(
+                                        DocumentViewerRoute(
+                                            title = title,
+                                            relativePath = relPath,
+                                            mimeType = mime,
+                                        )
+                                    )
+                                },
+                            )
+                        }
+                        composable<PersonEditorRoute> { entry ->
+                            val args = entry.toRoute<PersonEditorRoute>()
+                            PersonEditorScreen(
+                                personId = args.personId,
+                                viewModel = viewModel,
+                                onNavigateBack = { navController.popBackStack() },
+                                onSaved = { savedId ->
+                                    if (args.personId == null) {
+                                        navController.navigate(PersonDetailRoute(personId = savedId)) {
+                                            popUpTo<RecordsRoute>()
+                                        }
+                                    } else {
+                                        navController.popBackStack()
+                                    }
+                                },
+                            )
+                        }
+                        composable<DocumentViewerRoute> { entry ->
+                            val args = entry.toRoute<DocumentViewerRoute>()
+                            DocumentViewerScreen(
+                                title = args.title,
+                                relativePath = args.relativePath,
+                                mimeType = args.mimeType,
+                                viewModel = viewModel,
+                                onNavigateBack = { navController.popBackStack() },
+                            )
+                        }
+                    }
+
+                    if (isBusy) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "RecordVault",
+  "description": "Searchable personal records, bank passbooks, and document manager with PDF/image import-export, hierarchical printing, batch ZIP export, and local backup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

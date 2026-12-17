@@ -1,0 +1,777 @@
+package com.example.ui.screens
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Landscape
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.TravelExplore
+import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.local.PersonDocumentEntity
+import com.example.data.local.PersonWithDocuments
+import com.example.data.storage.MediaStorageManager
+import com.example.domain.export.PersonSelectionConfig
+import com.example.domain.export.RecordsPrintDocumentAdapter
+import com.example.domain.scraper.PortalTarget
+import com.example.ui.components.MahabhulekhPortalView
+import com.example.ui.components.formatFileSize
+import com.example.ui.viewmodel.VaultViewModel
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PersonLandRecordsScreen(
+    personId: Long,
+    viewModel: VaultViewModel,
+    onNavigateBack: () -> Unit,
+    onOpenDocumentViewer: (title: String, relativePath: String, mimeType: String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val record by viewModel.observePerson(personId).collectAsStateWithLifecycle(initialValue = null)
+
+    var mainModeTab by remember { mutableIntStateOf(0) } // 0 = Saved Extracts, 1 = Live Web Scraper
+    var initialPortal by remember { mutableStateOf(PortalTarget.MAHABHULEKH) }
+    var selectedTab by remember { mutableStateOf("ALL") } // ALL, 7/12, 8A
+    var addDialogCategory by remember { mutableStateOf<String?>(null) }
+    var docPendingDelete by remember { mutableStateOf<PersonDocumentEntity?>(null) }
+
+    var pendingExportPath by remember { mutableStateOf<String?>(null) }
+    var pendingExportLabel by remember { mutableStateOf("LandRecord") }
+
+    val exportDocLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("*/*")
+    ) { uri ->
+        val path = pendingExportPath ?: return@rememberLauncherForActivityResult
+        uri?.let { viewModel.exportStoredFileToUri(path, it, pendingExportLabel) }
+        pendingExportPath = null
+    }
+
+    val folderScanLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri ->
+        val current = record ?: return@rememberLauncherForActivityResult
+        treeUri?.let {
+            viewModel.importMatchingLandRecordsFromFolder(current, it)
+        }
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("7/12 & 8A Land Records", maxLines = 1)
+                        record?.let {
+                            Text(
+                                text = it.person.name,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                },
+                navigationIcon = {
+                    IconButton(
+                        onClick = onNavigateBack,
+                        modifier = Modifier.testTag("land_records_back_button"),
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    val current = record
+                    val landDocs = current?.documents?.filter { it.isLandRecord }.orEmpty()
+                    if (current != null && landDocs.isNotEmpty()) {
+                        IconButton(
+                            onClick = {
+                                val printManager = context.getSystemService(Context.PRINT_SERVICE) as? android.print.PrintManager
+                                if (printManager != null) {
+                                    val cfg = PersonSelectionConfig(
+                                        includeDetails = true,
+                                        includePhoto = false,
+                                        includePassbook = false,
+                                        includeAadhaar = false,
+                                        selectedDocumentIds = landDocs.map { it.id }.toSet(),
+                                    )
+                                    val jobName = "LandRecords_${MediaStorageManager.sanitizeSegment(current.person.name)}"
+                                    val adapter = RecordsPrintDocumentAdapter(
+                                        context = context,
+                                        pdfExportEngine = viewModel.pdfEngine,
+                                        jobName = jobName,
+                                        records = listOf(current),
+                                        selections = mapOf(current.person.id to cfg),
+                                    )
+                                    printManager.print(
+                                        jobName,
+                                        adapter,
+                                        android.print.PrintAttributes.Builder()
+                                            .setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4)
+                                            .build(),
+                                    )
+                                }
+                            },
+                            modifier = Modifier.testTag("print_land_records_button"),
+                        ) {
+                            Icon(Icons.Default.Print, contentDescription = "Print all 7/12 and 8A")
+                        }
+                    }
+                },
+            )
+        },
+    ) { innerPadding ->
+        val current = record
+        if (current == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("Loading person details...")
+            }
+            return@Scaffold
+        }
+
+        val person = current.person
+        val allLandDocs = remember(current.documents) {
+            current.documents.filter { it.isLandRecord }
+        }
+        val docs712 = remember(allLandDocs) { allLandDocs.filter { it.isSatbara712 } }
+        val docs8A = remember(allLandDocs) { allLandDocs.filter { it.isKhate8A && !it.isSatbara712 } }
+
+        val displayedDocs = remember(allLandDocs, docs712, docs8A, selectedTab) {
+            when (selectedTab) {
+                PersonDocumentEntity.CATEGORY_7_12 -> docs712
+                PersonDocumentEntity.CATEGORY_8_A -> docs8A
+                else -> allLandDocs
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+        ) {
+            PrimaryTabRow(selectedTabIndex = mainModeTab) {
+                Tab(
+                    selected = mainModeTab == 0,
+                    onClick = { mainModeTab = 0 },
+                    text = { Text("Saved (${allLandDocs.size})") },
+                    modifier = Modifier.testTag("land_tab_saved"),
+                )
+                Tab(
+                    selected = mainModeTab == 1,
+                    onClick = { mainModeTab = 1 },
+                    text = { Text("Portal Web Scraper") },
+                    modifier = Modifier.testTag("land_tab_scraper"),
+                )
+            }
+
+            if (mainModeTab == 1) {
+                BackHandler { mainModeTab = 0 }
+                MahabhulekhPortalView(
+                    record = current,
+                    initialPortal = initialPortal,
+                    viewModel = viewModel,
+                    onSavedExtract = { mainModeTab = 0 },
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .widthIn(max = 680.dp),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        // Person & Location Details Card
+                        item {
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                                ),
+                                shape = MaterialTheme.shapes.large,
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            Icons.Default.Landscape,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            text = person.name,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                    val loc = listOf(
+                                        person.village.takeIf { it.isNotBlank() }?.let { "Village: $it" },
+                                        person.taluka.takeIf { it.isNotBlank() }?.let { "Taluka: $it" },
+                                        person.district.takeIf { it.isNotBlank() }?.let { "District: $it" },
+                                    ).filterNotNull().joinToString("  •  ")
+                                    Text(
+                                        text = loc.ifBlank { "Location not set" },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        AssistChip(
+                                            onClick = { copyLandText(context, "Name", person.name) },
+                                            leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                            label = { Text("Copy Name") },
+                                        )
+                                        if (person.village.isNotBlank()) {
+                                            AssistChip(
+                                                onClick = { copyLandText(context, "Village", person.village) },
+                                                leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                                label = { Text("Copy Village") },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Embedded Portal Web Scraper Card
+                        item {
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                                ),
+                                shape = MaterialTheme.shapes.large,
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Text(
+                                        text = "Live Portal Web Scraper (7/12 & 8A)",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    )
+                                    Text(
+                                        text = "Opens official Maharashtra portals inside the app, auto-fills ${person.name}'s Konkan / Thane / ${person.taluka.ifBlank { "Taluka" }} / ${person.village.ifBlank { "Village" }} details, and scrapes or captures downloaded 7/12 & 8A extracts directly into this record.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        Button(
+                                            onClick = {
+                                                initialPortal = PortalTarget.MAHABHULEKH
+                                                mainModeTab = 1
+                                            },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag("open_mahabhulekh_scraper_btn"),
+                                        ) {
+                                            Icon(Icons.Default.Language, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("Mahabhulekh")
+                                        }
+                                        FilledTonalButton(
+                                            onClick = {
+                                                initialPortal = PortalTarget.DIGITAL_SATBARA
+                                                mainModeTab = 1
+                                            },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag("open_digitalsatbara_scraper_btn"),
+                                        ) {
+                                            Icon(Icons.Default.TravelExplore, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("Digital Satbara")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Add & Import Actions Card
+                        item {
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                                ),
+                                shape = MaterialTheme.shapes.large,
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Text(
+                                        text = "Import Local 7/12 & 8A Files",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        Button(
+                                            onClick = { addDialogCategory = PersonDocumentEntity.CATEGORY_7_12 },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag("add_712_button"),
+                                        ) {
+                                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Add 7/12")
+                                        }
+                                        FilledTonalButton(
+                                            onClick = { addDialogCategory = PersonDocumentEntity.CATEGORY_8_A },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag("add_8a_button"),
+                                        ) {
+                                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Add 8A")
+                                        }
+                                    }
+                                    OutlinedButton(
+                                        onClick = { folderScanLauncher.launch(null) },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("scan_folder_land_records_btn"),
+                                    ) {
+                                        Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Scan Device Folder for ${person.name}'s 7/12 & 8A")
+                                    }
+                                }
+                            }
+                        }
+
+                        // Category Filter Chips
+                        item {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                FilterChip(
+                                    selected = selectedTab == "ALL",
+                                    onClick = { selectedTab = "ALL" },
+                                    label = { Text("All (${allLandDocs.size})") },
+                                )
+                                FilterChip(
+                                    selected = selectedTab == PersonDocumentEntity.CATEGORY_7_12,
+                                    onClick = { selectedTab = PersonDocumentEntity.CATEGORY_7_12 },
+                                    label = { Text("7/12 Satbara (${docs712.size})") },
+                                )
+                                FilterChip(
+                                    selected = selectedTab == PersonDocumentEntity.CATEGORY_8_A,
+                                    onClick = { selectedTab = PersonDocumentEntity.CATEGORY_8_A },
+                                    label = { Text("8A Khate (${docs8A.size})") },
+                                )
+                            }
+                        }
+
+                        if (displayedDocs.isEmpty()) {
+                            item {
+                                Card(
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                                    ),
+                                    shape = MaterialTheme.shapes.large,
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(24.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Landscape,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(44.dp),
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                        Text(
+                                            text = "No 7/12 or 8A documents stored yet",
+                                            style = MaterialTheme.typography.titleMedium,
+                                        )
+                                        Text(
+                                            text = "Open the Portal Web Scraper tab above to auto-fill & scrape extracts directly from Mahabhulekh / Digital Satbara, or import PDFs from your device.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            items(displayedDocs, key = { it.id }) { doc ->
+                                LandRecordDocCard(
+                                    doc = doc,
+                                    onView = {
+                                        onOpenDocumentViewer(doc.title, doc.filePath, doc.mimeType)
+                                    },
+                                    onExport = {
+                                        pendingExportPath = doc.filePath
+                                        pendingExportLabel = doc.title
+                                        val ext = viewModel.mediaStorage.resolveSafeFile(doc.filePath)?.extension
+                                            ?: if (doc.isPdf) "pdf" else "jpg"
+                                        exportDocLauncher.launch("${MediaStorageManager.sanitizeSegment(doc.title)}.$ext")
+                                    },
+                                    onShare = {
+                                        viewModel.shareStoredFile(context, doc.filePath, doc.mimeType, doc.title)
+                                    },
+                                    onDelete = { docPendingDelete = doc },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    addDialogCategory?.let { category ->
+        record?.let { current ->
+            AddLandRecordBatchDialog(
+                category = category,
+                record = current,
+                onDismiss = { addDialogCategory = null },
+                onImportFiles = { refNo, customTitle, uris ->
+                    viewModel.addBatchLandRecordDocuments(
+                        record = current,
+                        category = category,
+                        referenceNumber = refNo,
+                        customTitle = customTitle,
+                        uris = uris,
+                    )
+                    addDialogCategory = null
+                },
+            )
+        }
+    }
+
+    docPendingDelete?.let { doc ->
+        AlertDialog(
+            onDismissRequest = { docPendingDelete = null },
+            title = { Text("Remove Land Record?") },
+            text = { Text("Delete \"${doc.title}\" from ${record?.person?.name ?: "this person"}?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.deleteDocument(doc)
+                        docPendingDelete = null
+                    },
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { docPendingDelete = null }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun LandRecordDocCard(
+    doc: PersonDocumentEntity,
+    onView: () -> Unit,
+    onExport: () -> Unit,
+    onShare: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val badgeLabel = if (doc.isSatbara712) "7/12" else "8A"
+    val badgeBg = if (doc.isSatbara712) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.tertiaryContainer
+    }
+    val badgeFg = if (doc.isSatbara712) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onTertiaryContainer
+    }
+
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = MaterialTheme.shapes.medium,
+        tonalElevation = 1.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClick = onView)
+            .testTag("land_doc_card_${doc.id}"),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(badgeBg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = badgeLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = badgeFg,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = doc.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                val meta = buildString {
+                    if (doc.referenceNumber.isNotBlank()) {
+                        append(if (doc.isSatbara712) "Gat/Survey: ${doc.referenceNumber} • " else "Khata: ${doc.referenceNumber} • ")
+                    }
+                    append(if (doc.isPdf) "PDF" else "Image")
+                    append(" • ")
+                    append(formatFileSize(doc.fileSizeBytes))
+                }
+                Text(
+                    text = meta,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            IconButton(onClick = onExport) {
+                Icon(Icons.Default.Download, contentDescription = "Export ${doc.title}")
+            }
+            IconButton(onClick = onShare) {
+                Icon(Icons.Default.Share, contentDescription = "Share ${doc.title}")
+            }
+            IconButton(onClick = onDelete) {
+                Icon(
+                    Icons.Default.Delete,
+                    contentDescription = "Delete ${doc.title}",
+                    tint = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddLandRecordBatchDialog(
+    category: String,
+    record: PersonWithDocuments,
+    onDismiss: () -> Unit,
+    onImportFiles: (refNo: String, customTitle: String, uris: List<Uri>) -> Unit,
+) {
+    val is712 = category == PersonDocumentEntity.CATEGORY_7_12
+    var refNo by remember { mutableStateOf("") }
+    var customTitle by remember { mutableStateOf("") }
+
+    val multiFilePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            onImportFiles(refNo, customTitle, uris)
+        }
+    }
+
+    val multiPhotoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            onImportFiles(refNo, customTitle, uris)
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(if (is712) "Add 7/12 (Satbara) Documents" else "Add 8A (Khate) Documents")
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "For ${record.person.name} (${record.person.village.ifBlank { record.person.taluka }})",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = refNo,
+                    onValueChange = { refNo = it },
+                    label = { Text(if (is712) "Survey / Gat No. (Optional)" else "Khata No. (Optional)") },
+                    placeholder = { Text(if (is712) "e.g. 45/2" else "e.g. 128") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("land_ref_input"),
+                )
+                OutlinedTextField(
+                    value = customTitle,
+                    onValueChange = { customTitle = it },
+                    label = { Text("Custom Title (Optional)") },
+                    placeholder = {
+                        Text(
+                            "$category — ${record.person.village.ifBlank { record.person.name }}"
+                        )
+                    },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("land_title_input"),
+                )
+                Text(
+                    text = "Select one or multiple PDF / Image files:",
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(
+                        onClick = {
+                            multiFilePicker.launch(arrayOf("application/pdf", "image/*"))
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("land_pick_pdf_btn"),
+                    ) {
+                        Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("PDF / Files")
+                    }
+                    FilledTonalButton(
+                        onClick = {
+                            multiPhotoPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("land_pick_images_btn"),
+                    ) {
+                        Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Photos")
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+    )
+}
+
+private fun copyLandText(context: Context, label: String, value: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+    clipboard?.setPrimaryClip(ClipData.newPlainText(label, value))
+    Toast.makeText(context, "$label copied", Toast.LENGTH_SHORT).show()
+}

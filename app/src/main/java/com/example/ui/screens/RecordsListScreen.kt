@@ -1,0 +1,721 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FolderZip
+import androidx.compose.material.icons.filled.Landscape
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SelectAll
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
+import com.example.data.local.PersonWithDocuments
+import com.example.ui.components.PersonAvatar
+import com.example.ui.components.maskBankAccount
+import com.example.ui.theme.MonoFontFamily
+import com.example.ui.viewmodel.VaultViewModel
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RecordsListScreen(
+    viewModel: VaultViewModel,
+    onAddPerson: () -> Unit,
+    onOpenDetail: (Long) -> Unit,
+    onEditPerson: (Long) -> Unit,
+    onOpenLandRecords: (Long) -> Unit,
+    onOpenBatchWithSelection: (Set<Long>) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val records by viewModel.filteredRecords.collectAsStateWithLifecycle()
+    val allRecords by viewModel.allRecords.collectAsStateWithLifecycle()
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val selectedDistrict by viewModel.selectedDistrict.collectAsStateWithLifecycle()
+    val selectedTaluka by viewModel.selectedTaluka.collectAsStateWithLifecycle()
+    val districts by viewModel.distinctDistricts.collectAsStateWithLifecycle()
+    val talukas by viewModel.distinctTalukas.collectAsStateWithLifecycle()
+    val selectionMode by viewModel.listSelectionMode.collectAsStateWithLifecycle()
+    val selectedIds by viewModel.selectedListIds.collectAsStateWithLifecycle()
+
+    var pendingDeleteTarget by remember { mutableStateOf<PersonWithDocuments?>(null) }
+
+    val zipLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        uri?.let { viewModel.exportListSelectionAsZip(it) }
+    }
+
+    if (selectionMode) {
+        BackHandler {
+            viewModel.toggleListSelectionMode(false)
+        }
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        topBar = {
+            if (selectionMode) {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = "${selectedIds.size} selected",
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(
+                            onClick = { viewModel.toggleListSelectionMode(false) },
+                            modifier = Modifier.testTag("close_selection_button"),
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = "Exit selection mode")
+                        }
+                    },
+                    actions = {
+                        IconButton(
+                            onClick = { viewModel.selectAllVisibleInList() },
+                            modifier = Modifier.testTag("select_all_list_button"),
+                        ) {
+                            Icon(Icons.Default.SelectAll, contentDescription = "Select all visible records")
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
+                )
+            } else {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(
+                                text = "RecordVault",
+                                style = MaterialTheme.typography.titleLarge,
+                            )
+                            Text(
+                                text = "${allRecords.size} stored ${if (allRecords.size == 1) "record" else "records"}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    actions = {
+                        if (allRecords.isNotEmpty()) {
+                            IconButton(
+                                onClick = { viewModel.toggleListSelectionMode(true) },
+                                modifier = Modifier.testTag("toggle_multi_select_button"),
+                            ) {
+                                Icon(Icons.Default.Checklist, contentDescription = "Select multiple records")
+                            }
+                        }
+                    },
+                )
+            }
+        },
+        floatingActionButton = {
+            if (!selectionMode) {
+                ExtendedFloatingActionButton(
+                    onClick = onAddPerson,
+                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    text = { Text("Add Person") },
+                    modifier = Modifier.testTag("add_person_fab"),
+                )
+            }
+        },
+        bottomBar = {
+            AnimatedVisibility(visible = selectionMode && selectedIds.isNotEmpty()) {
+                Surface(
+                    tonalElevation = 6.dp,
+                    shadowElevation = 8.dp,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Button(
+                            onClick = { viewModel.printSelectedFromList(context) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("list_print_selected_button"),
+                        ) {
+                            Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Print", maxLines = 1)
+                        }
+                        FilledTonalButton(
+                            onClick = {
+                                val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date())
+                                zipLauncher.launch("RecordVault_Export_$stamp.zip")
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("list_export_zip_button"),
+                        ) {
+                            Icon(Icons.Default.FolderZip, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("ZIP", maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val ids = selectedIds
+                                viewModel.toggleListSelectionMode(false)
+                                onOpenBatchWithSelection(ids)
+                            },
+                            modifier = Modifier
+                                .weight(1.1f)
+                                .testTag("list_hierarchy_button"),
+                        ) {
+                            Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Docs Tree", maxLines = 1)
+                        }
+                    }
+                }
+            }
+        },
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 720.dp),
+            ) {
+                // Search Bar
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = viewModel::updateSearchQuery,
+                    placeholder = {
+                        Text(
+                            "Search name, phone, village, taluka, account...",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search") },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(
+                                onClick = { viewModel.updateSearchQuery("") },
+                                modifier = Modifier.testTag("clear_search_button"),
+                            ) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear search")
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(28.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .testTag("records_search_input"),
+                )
+
+                // Taluka & District filter chips (Thane talukas prioritized)
+                val filterTalukas = remember(talukas) {
+                    if (talukas.isEmpty()) emptyList() else talukas
+                }
+                if (filterTalukas.isNotEmpty() || districts.size > 1) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilterChip(
+                            selected = selectedDistrict == null && selectedTaluka == null,
+                            onClick = {
+                                viewModel.selectDistrictFilter(null)
+                                viewModel.selectTalukaFilter(null)
+                            },
+                            label = { Text("All (${allRecords.size})") },
+                            modifier = Modifier.testTag("filter_all_chip"),
+                        )
+                        filterTalukas.forEach { taluka ->
+                            FilterChip(
+                                selected = selectedTaluka.equals(taluka, ignoreCase = true),
+                                onClick = { viewModel.selectTalukaFilter(taluka) },
+                                label = { Text(taluka) },
+                            )
+                        }
+                        if (districts.size > 1) {
+                            districts.forEach { district ->
+                                FilterChip(
+                                    selected = selectedDistrict.equals(district, ignoreCase = true),
+                                    onClick = { viewModel.selectDistrictFilter(district) },
+                                    label = { Text("$district Dist.") },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (records.isEmpty()) {
+                    EmptyRecordsView(
+                        isSearching = searchQuery.isNotBlank() || selectedDistrict != null || selectedTaluka != null,
+                        onAddPerson = onAddPerson,
+                        onClearFilters = {
+                            viewModel.updateSearchQuery("")
+                            viewModel.selectDistrictFilter(null)
+                            viewModel.selectTalukaFilter(null)
+                        },
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 8.dp,
+                            bottom = 96.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(records, key = { it.person.id }) { record ->
+                            val isSelected = record.person.id in selectedIds
+                            PersonRecordCard(
+                                record = record,
+                                viewModel = viewModel,
+                                selectionMode = selectionMode,
+                                isSelected = isSelected,
+                                onClick = {
+                                    if (selectionMode) {
+                                        viewModel.toggleListRecordSelection(record.person.id)
+                                    } else {
+                                        onOpenDetail(record.person.id)
+                                    }
+                                },
+                                onLongClick = {
+                                    if (!selectionMode) {
+                                        viewModel.toggleListSelectionMode(true)
+                                    }
+                                    viewModel.toggleListRecordSelection(record.person.id)
+                                },
+                                onEdit = { onEditPerson(record.person.id) },
+                                onOpenLandRecords = { onOpenLandRecords(record.person.id) },
+                                onPrint = { viewModel.printSinglePerson(context, record) },
+                                onDelete = { pendingDeleteTarget = record },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    pendingDeleteTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteTarget = null },
+            title = { Text("Delete Record?") },
+            text = {
+                Text("Remove ${target.person.name} and all attached photos and documents from this device? This cannot be undone.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.deletePerson(target)
+                        pendingDeleteTarget = null
+                    },
+                    modifier = Modifier.testTag("confirm_delete_person_button"),
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteTarget = null }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PersonRecordCard(
+    record: PersonWithDocuments,
+    viewModel: VaultViewModel,
+    selectionMode: Boolean,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onEdit: () -> Unit,
+    onOpenLandRecords: () -> Unit,
+    onPrint: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val person = record.person
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    val totalDocs = record.documents.size +
+        (if (!person.passbookPath.isNullOrBlank()) 1 else 0) +
+        (if (!person.aadhaarPath.isNullOrBlank()) 1 else 0)
+    val locationLine = listOf(person.village, person.taluka, person.district)
+        .filter { it.isNotBlank() }
+        .joinToString(" • ")
+
+    Card(
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(
+            containerColor = if (isSelected) {
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            }
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isSelected) 3.dp else 1.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            )
+            .testTag("person_card_${person.id}"),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            if (selectionMode) {
+                Checkbox(
+                    checked = isSelected,
+                    onCheckedChange = { onClick() },
+                    modifier = Modifier.padding(end = 6.dp),
+                )
+            }
+
+            PersonAvatar(
+                name = person.name,
+                photoPath = person.photoPath,
+                mediaStorage = viewModel.mediaStorage,
+                size = 54.dp,
+            )
+
+            Spacer(Modifier.width(14.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = person.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+
+                if (locationLine.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Default.LocationOn,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = locationLine,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(6.dp))
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (person.phoneNumber.isNotBlank()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Default.Phone,
+                                contentDescription = null,
+                                modifier = Modifier.size(13.dp),
+                                tint = MaterialTheme.colorScheme.secondary,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = person.phoneNumber,
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = MonoFontFamily),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+
+                    if (person.bankAccountNumber.isNotBlank()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Default.AccountBalance,
+                                contentDescription = null,
+                                modifier = Modifier.size(13.dp),
+                                tint = MaterialTheme.colorScheme.tertiary,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = maskBankAccount(person.bankAccountNumber),
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = MonoFontFamily),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+
+                if (totalDocs > 0) {
+                    Spacer(Modifier.height(8.dp))
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                Icons.Default.Description,
+                                contentDescription = null,
+                                modifier = Modifier.size(13.dp),
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = buildString {
+                                    val parts = mutableListOf<String>()
+                                    if (!person.passbookPath.isNullOrBlank()) parts.add("Passbook")
+                                    if (!person.aadhaarPath.isNullOrBlank()) parts.add("Aadhaar")
+                                    if (record.documents.isNotEmpty()) {
+                                        parts.add("${record.documents.size} doc${if (record.documents.size > 1) "s" else ""}")
+                                    }
+                                    append(parts.joinToString(" • "))
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (!selectionMode) {
+                Box {
+                    IconButton(
+                        onClick = { menuExpanded = true },
+                        modifier = Modifier.testTag("card_menu_${person.id}"),
+                    ) {
+                        Icon(Icons.Default.MoreVert, contentDescription = "More actions for ${person.name}")
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("7/12 & 8A Records") },
+                            leadingIcon = { Icon(Icons.Default.Landscape, contentDescription = null) },
+                            onClick = {
+                                menuExpanded = false
+                                onOpenLandRecords()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Edit") },
+                            leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                            onClick = {
+                                menuExpanded = false
+                                onEdit()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Print Dossier") },
+                            leadingIcon = { Icon(Icons.Default.Print, contentDescription = null) },
+                            onClick = {
+                                menuExpanded = false
+                                onPrint()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Delete") },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onDelete()
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyRecordsView(
+    isSearching: Boolean,
+    onAddPerson: () -> Unit,
+    onClearFilters: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        if (!isSearching) {
+            Image(
+                painter = painterResource(id = R.drawable.img_empty_records),
+                contentDescription = "Empty records illustration",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .widthIn(max = 260.dp)
+                    .height(190.dp)
+                    .clip(MaterialTheme.shapes.large),
+            )
+            Spacer(Modifier.height(20.dp))
+            Text(
+                text = "Your RecordVault is empty",
+                style = MaterialTheme.typography.headlineSmall,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Add people with their phone, district, taluka, village, bank account, passbook photo, and PDF documents.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(20.dp))
+            Button(
+                onClick = onAddPerson,
+                modifier = Modifier.testTag("empty_add_person_button"),
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Add First Person")
+            }
+        } else {
+            Icon(
+                Icons.Default.Search,
+                contentDescription = null,
+                modifier = Modifier.size(56.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "No matching records",
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Try a different name, village, phone number, or clear your filter.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(16.dp))
+            AssistChip(
+                onClick = onClearFilters,
+                label = { Text("Clear Search & Filters") },
+            )
+        }
+    }
+}
