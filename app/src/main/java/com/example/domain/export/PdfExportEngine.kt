@@ -13,6 +13,9 @@ import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
 import com.example.data.local.PersonDocumentEntity
 import com.example.data.local.PersonWithDocuments
 import com.example.data.storage.MediaStorageManager
@@ -66,6 +69,284 @@ class PdfExportEngine(
         } finally {
             pdfDocument.close()
         }
+    }
+
+    suspend fun exportTextOnlyDirectoryToUri(
+        records: List<PersonWithDocuments>,
+        includeLandRefs: Boolean,
+        destinationUri: Uri,
+    ): Boolean = withContext(Dispatchers.IO) {
+        val pdfDocument = buildTextOnlyDirectoryPdf(records, includeLandRefs)
+        try {
+            context.contentResolver.openOutputStream(destinationUri)?.use { out ->
+                pdfDocument.writeTo(out)
+                true
+            } ?: false
+        } finally {
+            pdfDocument.close()
+        }
+    }
+
+    suspend fun exportTextOnlyDirectoryToFile(
+        records: List<PersonWithDocuments>,
+        includeLandRefs: Boolean,
+        targetFile: File,
+    ): Int = withContext(Dispatchers.IO) {
+        val pdfDocument = buildTextOnlyDirectoryPdf(records, includeLandRefs)
+        try {
+            FileOutputStream(targetFile).use { out ->
+                pdfDocument.writeTo(out)
+            }
+            pdfDocument.pages.size
+        } finally {
+            pdfDocument.close()
+        }
+    }
+
+    fun buildTextOnlyDirectoryPdf(
+        records: List<PersonWithDocuments>,
+        includeLandRefs: Boolean = true,
+    ): PdfDocument {
+        val document = PdfDocument()
+        val pageMargin = 32f
+        val contentW = PAGE_WIDTH - (pageMargin * 2)
+        val footerTop = PAGE_HEIGHT - 34f
+        val generatedStamp = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date())
+
+        val headerBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#0F5C4D")
+        }
+        val headerTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = 16f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val headerSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#D6F2EA")
+            textSize = 9.5f
+        }
+        val cardFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#F7F9F8")
+        }
+        val cardAltFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#FFFFFF")
+        }
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#CED9D5")
+            style = Paint.Style.STROKE
+            strokeWidth = 1f
+        }
+        val namePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#0F5C4D")
+            textSize = 12f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val phonePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#18211E")
+            textSize = 11f
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        }
+        val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#24302C")
+            textSize = 10f
+        }
+        val monoPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#18211E")
+            textSize = 10.5f
+            typeface = Typeface.MONOSPACE
+        }
+        val mutedPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#546460")
+            textSize = 9.5f
+        }
+        val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#5C6B67")
+            textSize = 9f
+        }
+
+        if (records.isEmpty()) {
+            val pageInfo = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, 1).create()
+            val page = document.startPage(pageInfo)
+            page.canvas.drawText("No persons selected.", pageMargin, 80f, bodyPaint)
+            document.finishPage(page)
+            return document
+        }
+
+        var pageNum = 1
+        var currentPage = document.startPage(
+            PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNum).create()
+        )
+        var canvas = currentPage.canvas
+
+        fun drawBanner(isFirstPage: Boolean): Float {
+            return if (isFirstPage) {
+                canvas.drawRoundRect(
+                    RectF(pageMargin, pageMargin, PAGE_WIDTH - pageMargin, pageMargin + 54f),
+                    8f,
+                    8f,
+                    headerBgPaint,
+                )
+                canvas.drawText(
+                    "RecordVault — People Directory (Text & Numeric)",
+                    pageMargin + 14f,
+                    pageMargin + 23f,
+                    headerTitlePaint,
+                )
+                canvas.drawText(
+                    "Selected Persons: ${records.size}  •  Generated: $generatedStamp  •  Images & Files Excluded",
+                    pageMargin + 14f,
+                    pageMargin + 41f,
+                    headerSubPaint,
+                )
+                pageMargin + 68f
+            } else {
+                canvas.drawText(
+                    "RecordVault — People Directory (continued)",
+                    pageMargin,
+                    pageMargin + 14f,
+                    namePaint,
+                )
+                canvas.drawLine(
+                    pageMargin,
+                    pageMargin + 22f,
+                    PAGE_WIDTH - pageMargin,
+                    pageMargin + 22f,
+                    borderPaint,
+                )
+                pageMargin + 32f
+            }
+        }
+
+        fun drawFooter(pageNumber: Int) {
+            canvas.drawLine(pageMargin, footerTop - 8f, PAGE_WIDTH - pageMargin, footerTop - 8f, borderPaint)
+            canvas.drawText("RecordVault Text & Numeric Summary", pageMargin, footerTop + 6f, footerPaint)
+            val pageLabel = "Page $pageNumber"
+            val labelWidth = footerPaint.measureText(pageLabel)
+            canvas.drawText(pageLabel, PAGE_WIDTH - pageMargin - labelWidth, footerTop + 6f, footerPaint)
+        }
+
+        var currentY = drawBanner(isFirstPage = true)
+        val innerPad = 10f
+        val textWidth = (contentW - innerPad * 2).toInt()
+
+        records.forEachIndexed { idx, record ->
+            val p = record.person
+            val phoneText = "Phone: ${p.phoneNumber.ifBlank { "—" }}"
+            val phoneW = phonePaint.measureText(phoneText)
+            val nameMaxW = (textWidth - phoneW - 14f).toInt().coerceAtLeast(140)
+            val nameLayout = buildStaticLayout("${idx + 1}. ${p.name}", namePaint, nameMaxW)
+
+            val locationLine = "District: ${p.district.ifBlank { "—" }}   •   Taluka: ${p.taluka.ifBlank { "—" }}   •   Village: ${p.village.ifBlank { "—" }}"
+            val locationLayout = buildStaticLayout(locationLine, bodyPaint, textWidth)
+
+            val bankLine = "Bank A/C: ${p.bankAccountNumber.ifBlank { "—" }}"
+            val bankLayout = buildStaticLayout(bankLine, monoPaint, textWidth)
+
+            val refsText = if (includeLandRefs) {
+                val landRefs = record.documents
+                    .filter { it.isLandRecord || it.referenceNumber.isNotBlank() }
+                    .mapNotNull { doc ->
+                        val ref = doc.referenceNumber.trim()
+                        when {
+                            doc.isSatbara712 && ref.isNotBlank() -> "7/12: $ref"
+                            doc.isKhate8A && ref.isNotBlank() -> "8A: $ref"
+                            ref.isNotBlank() -> "${doc.docCategory}: $ref"
+                            doc.isSatbara712 -> "7/12: ${doc.title}"
+                            doc.isKhate8A -> "8A: ${doc.title}"
+                            else -> null
+                        }
+                    }
+                    .distinct()
+                if (landRefs.isNotEmpty()) {
+                    "Land Refs: ${landRefs.joinToString(", ")}"
+                } else {
+                    ""
+                }
+            } else {
+                ""
+            }
+            val refsLayout = if (refsText.isNotEmpty()) {
+                buildStaticLayout(refsText, mutedPaint, textWidth)
+            } else {
+                null
+            }
+
+            val topRowHeight = maxOf(nameLayout.height, 14)
+            val cardHeight = innerPad +
+                topRowHeight +
+                6f + locationLayout.height +
+                4f + bankLayout.height +
+                (if (refsLayout != null) 4f + refsLayout.height else 0f) +
+                innerPad
+
+            if (currentY + cardHeight > footerTop - 16f) {
+                drawFooter(pageNum)
+                document.finishPage(currentPage)
+                pageNum++
+                currentPage = document.startPage(
+                    PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNum).create()
+                )
+                canvas = currentPage.canvas
+                currentY = drawBanner(isFirstPage = false)
+            }
+
+            val cardRect = RectF(pageMargin, currentY, PAGE_WIDTH - pageMargin, currentY + cardHeight)
+            canvas.drawRoundRect(
+                cardRect,
+                6f,
+                6f,
+                if (idx % 2 == 0) cardFillPaint else cardAltFillPaint,
+            )
+            canvas.drawRoundRect(cardRect, 6f, 6f, borderPaint)
+
+            var y = currentY + innerPad
+            canvas.save()
+            canvas.translate(pageMargin + innerPad, y)
+            nameLayout.draw(canvas)
+            canvas.restore()
+
+            canvas.drawText(
+                phoneText,
+                PAGE_WIDTH - pageMargin - innerPad - phoneW,
+                y + 11f,
+                phonePaint,
+            )
+            y += topRowHeight + 6f
+
+            canvas.save()
+            canvas.translate(pageMargin + innerPad, y)
+            locationLayout.draw(canvas)
+            canvas.restore()
+            y += locationLayout.height + 4f
+
+            canvas.save()
+            canvas.translate(pageMargin + innerPad, y)
+            bankLayout.draw(canvas)
+            canvas.restore()
+            y += bankLayout.height
+
+            if (refsLayout != null) {
+                y += 4f
+                canvas.save()
+                canvas.translate(pageMargin + innerPad, y)
+                refsLayout.draw(canvas)
+                canvas.restore()
+            }
+
+            currentY += cardHeight + 8f
+        }
+
+        drawFooter(pageNum)
+        document.finishPage(currentPage)
+        return document
+    }
+
+    private fun buildStaticLayout(text: CharSequence, paint: TextPaint, width: Int): StaticLayout {
+        return StaticLayout.Builder.obtain(text, 0, text.length, paint, width.coerceAtLeast(10))
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .setLineSpacing(0f, 1.15f)
+            .setIncludePad(false)
+            .build()
     }
 
     fun buildPdfDocument(

@@ -23,7 +23,9 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.TextSnippet
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -50,6 +52,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.BuildConfig
+import com.example.ui.components.TextOnlyPeoplePdfDialog
 import com.example.ui.components.formatFileSize
 import com.example.ui.viewmodel.VaultViewModel
 import java.text.SimpleDateFormat
@@ -67,6 +71,9 @@ fun BackupScreen(
     val mediaBytes by viewModel.totalMediaBytes.collectAsStateWithLifecycle()
 
     var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
+    var showTextOnlyPdfDialog by remember { mutableStateOf(false) }
+    var pendingTextOnlyIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var pendingTextOnlyIncludeRefs by remember { mutableStateOf(true) }
 
     val totalAttachments = remember(records) {
         records.sumOf { rec ->
@@ -93,6 +100,18 @@ fun BackupScreen(
         contract = ActivityResultContracts.CreateDocument("application/pdf")
     ) { uri ->
         uri?.let { viewModel.exportAllRecordsPdf(it) }
+    }
+
+    val textOnlyPdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        if (uri != null && pendingTextOnlyIds.isNotEmpty()) {
+            viewModel.exportTextOnlyPeoplePdf(
+                selectedPersonIds = pendingTextOnlyIds,
+                includeLandRefs = pendingTextOnlyIncludeRefs,
+                destinationUri = uri,
+            )
+        }
     }
 
     Scaffold(
@@ -150,6 +169,11 @@ fun BackupScreen(
                             SummaryStatTile("Files", "$totalAttachments", Modifier.weight(1f))
                             SummaryStatTile("Storage", formatFileSize(mediaBytes), Modifier.weight(1f))
                         }
+                        Text(
+                            text = "App Version ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
 
@@ -179,7 +203,7 @@ fun BackupScreen(
                             )
                         }
                         Text(
-                            text = "Save a complete portable backup archive containing all person records, photos, bank passbooks, and PDF documents to any folder on your device.",
+                            text = "Save a complete portable backup archive containing all person records, photos, bank passbooks, and PDF documents to any folder on your device, or share it to another app.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -196,7 +220,19 @@ fun BackupScreen(
                         ) {
                             Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Create Local Backup (.zip)")
+                            Text("Save Backup Archive (.zip)")
+                        }
+                        OutlinedButton(
+                            onClick = { viewModel.shareLocalBackupZip(context) },
+                            enabled = records.isNotEmpty(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("share_backup_zip_button"),
+                        ) {
+                            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Share Backup Archive (.zip)")
                         }
                         FilledTonalButton(
                             onClick = {
@@ -235,10 +271,22 @@ fun BackupScreen(
                             color = MaterialTheme.colorScheme.primary,
                         )
                         Text(
-                            text = "Generate a single combined PDF or print job for every stored person and their attached documents.",
+                            text = "Export a text & numeric summary PDF for selected persons, or a complete combined PDF/print job including all attached files.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        FilledTonalButton(
+                            onClick = { showTextOnlyPdfDialog = true },
+                            enabled = records.isNotEmpty(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("export_text_only_pdf_button"),
+                        ) {
+                            Icon(Icons.Default.TextSnippet, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("People Summary PDF (Text Only)")
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -256,7 +304,7 @@ fun BackupScreen(
                             ) {
                                 Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("All to PDF")
+                                Text("Full PDF")
                             }
                             OutlinedButton(
                                 onClick = { viewModel.printAllRecords(context) },
@@ -312,6 +360,24 @@ fun BackupScreen(
                         Text("Replace All", color = MaterialTheme.colorScheme.error)
                     }
                 }
+            },
+        )
+    }
+
+    if (showTextOnlyPdfDialog) {
+        TextOnlyPeoplePdfDialog(
+            records = records,
+            onDismiss = { showTextOnlyPdfDialog = false },
+            onSavePdf = { ids, includeRefs ->
+                pendingTextOnlyIds = ids
+                pendingTextOnlyIncludeRefs = includeRefs
+                showTextOnlyPdfDialog = false
+                val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date())
+                textOnlyPdfLauncher.launch("RecordVault_People_TextOnly_$stamp.pdf")
+            },
+            onSharePdf = { ids, includeRefs ->
+                showTextOnlyPdfDialog = false
+                viewModel.shareTextOnlyPeoplePdf(context, ids, includeRefs)
             },
         )
     }

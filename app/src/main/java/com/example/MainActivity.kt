@@ -2,8 +2,10 @@ package com.example
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -17,9 +19,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Contacts
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Contacts
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.NavigationBar
@@ -47,6 +51,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.example.data.preferences.ThemeMode
 import com.example.ui.navigation.BackupRoute
 import com.example.ui.navigation.BatchCenterRoute
 import com.example.ui.navigation.DocumentViewerRoute
@@ -54,6 +59,7 @@ import com.example.ui.navigation.PersonDetailRoute
 import com.example.ui.navigation.PersonEditorRoute
 import com.example.ui.navigation.PersonLandRecordsRoute
 import com.example.ui.navigation.RecordsRoute
+import com.example.ui.navigation.SettingsRoute
 import com.example.ui.screens.BackupScreen
 import com.example.ui.screens.BatchCenterScreen
 import com.example.ui.screens.DocumentViewerScreen
@@ -61,6 +67,7 @@ import com.example.ui.screens.PersonDetailScreen
 import com.example.ui.screens.PersonEditorScreen
 import com.example.ui.screens.PersonLandRecordsScreen
 import com.example.ui.screens.RecordsListScreen
+import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.RecordVaultTheme
 import com.example.ui.viewmodel.VaultViewModel
 
@@ -69,8 +76,26 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            RecordVaultTheme {
-                RecordVaultApp()
+            val vaultViewModel: VaultViewModel = viewModel()
+            val themeMode by vaultViewModel.themeMode.collectAsStateWithLifecycle()
+            val darkTheme = when (themeMode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+            LaunchedEffect(darkTheme) {
+                val barStyle = if (darkTheme) {
+                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(
+                        android.graphics.Color.TRANSPARENT,
+                        android.graphics.Color.TRANSPARENT,
+                    )
+                }
+                enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+            }
+            RecordVaultTheme(darkTheme = darkTheme) {
+                RecordVaultApp(viewModel = vaultViewModel)
             }
         }
     }
@@ -121,6 +146,13 @@ fun RecordVaultApp(
                 unselectedIcon = Icons.Outlined.Backup,
                 testTag = "nav_backup",
             ),
+            TopLevelDestination(
+                label = "Settings",
+                route = SettingsRoute,
+                selectedIcon = Icons.Filled.Settings,
+                unselectedIcon = Icons.Outlined.Settings,
+                testTag = "nav_settings",
+            ),
         )
     }
 
@@ -129,7 +161,8 @@ fun RecordVaultApp(
     val isTopLevel = currentDestination == null ||
         currentDestination.hasRoute<RecordsRoute>() ||
         currentDestination.hasRoute<BatchCenterRoute>() ||
-        currentDestination.hasRoute<BackupRoute>()
+        currentDestination.hasRoute<BackupRoute>() ||
+        currentDestination.hasRoute<SettingsRoute>()
 
     fun navigateTopLevel(route: Any) {
         navController.navigate(route) {
@@ -155,6 +188,7 @@ fun RecordVaultApp(
                                 is RecordsRoute -> currentDestination?.hasRoute<RecordsRoute>() == true
                                 is BatchCenterRoute -> currentDestination?.hasRoute<BatchCenterRoute>() == true
                                 is BackupRoute -> currentDestination?.hasRoute<BackupRoute>() == true
+                                is SettingsRoute -> currentDestination?.hasRoute<SettingsRoute>() == true
                                 else -> false
                             }
                             NavigationBarItem(
@@ -186,6 +220,7 @@ fun RecordVaultApp(
                                 is RecordsRoute -> currentDestination?.hasRoute<RecordsRoute>() == true
                                 is BatchCenterRoute -> currentDestination?.hasRoute<BatchCenterRoute>() == true
                                 is BackupRoute -> currentDestination?.hasRoute<BackupRoute>() == true
+                                is SettingsRoute -> currentDestination?.hasRoute<SettingsRoute>() == true
                                 else -> false
                             }
                             NavigationRailItem(
@@ -228,6 +263,9 @@ fun RecordVaultApp(
                         }
                         composable<BackupRoute> {
                             BackupScreen(viewModel = viewModel)
+                        }
+                        composable<SettingsRoute> {
+                            SettingsScreen(viewModel = viewModel)
                         }
                         composable<PersonDetailRoute> { entry ->
                             val args = entry.toRoute<PersonDetailRoute>()

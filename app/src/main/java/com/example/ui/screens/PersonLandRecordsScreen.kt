@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TravelExplore
@@ -68,6 +69,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.PersonDocumentEntity
 import com.example.data.local.PersonWithDocuments
+import com.example.data.storage.CameraCaptureHelper
 import com.example.data.storage.MediaStorageManager
 import com.example.domain.export.PersonSelectionConfig
 import com.example.domain.export.RecordsPrintDocumentAdapter
@@ -668,9 +671,21 @@ private fun AddLandRecordBatchDialog(
     onDismiss: () -> Unit,
     onImportFiles: (refNo: String, customTitle: String, uris: List<Uri>) -> Unit,
 ) {
+    val context = LocalContext.current
     val is712 = category == PersonDocumentEntity.CATEGORY_7_12
     var refNo by remember { mutableStateOf("") }
     var customTitle by remember { mutableStateOf("") }
+    var pendingCameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val uri = pendingCameraUri
+        pendingCameraUri = null
+        if (success && uri != null) {
+            onImportFiles(refNo, customTitle, listOf(uri))
+        }
+    }
 
     val multiFilePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
@@ -725,13 +740,37 @@ private fun AddLandRecordBatchDialog(
                         .testTag("land_title_input"),
                 )
                 Text(
-                    text = "Select one or multiple PDF / Image files:",
+                    text = "Capture with Camera or select PDF / Image files:",
                     style = MaterialTheme.typography.labelMedium,
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    OutlinedButton(
+                        onClick = {
+                            if (!CameraCaptureHelper.hasCameraApp(context)) {
+                                Toast.makeText(context, "No camera app available on this device", Toast.LENGTH_SHORT).show()
+                                return@OutlinedButton
+                            }
+                            val uri = CameraCaptureHelper.createTempCaptureUri(
+                                context,
+                                if (is712) "satbara_7_12" else "khate_8a",
+                            )
+                            pendingCameraUri = uri
+                            runCatching { cameraLauncher.launch(uri) }.onFailure {
+                                pendingCameraUri = null
+                                Toast.makeText(context, "Unable to open camera", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("land_camera_btn"),
+                    ) {
+                        Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Camera", maxLines = 1)
+                    }
                     Button(
                         onClick = {
                             multiFilePicker.launch(arrayOf("application/pdf", "image/*"))
@@ -742,7 +781,7 @@ private fun AddLandRecordBatchDialog(
                     ) {
                         Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("PDF / Files")
+                        Text("PDF", maxLines = 1)
                     }
                     FilledTonalButton(
                         onClick = {
@@ -756,7 +795,7 @@ private fun AddLandRecordBatchDialog(
                     ) {
                         Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Photos")
+                        Text("Photos", maxLines = 1)
                     }
                 }
             }

@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
@@ -86,6 +87,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.local.PersonWithDocuments
 import com.example.ui.components.PersonAvatar
+import com.example.ui.components.TextOnlyPeoplePdfDialog
 import com.example.ui.components.maskBankAccount
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.viewmodel.VaultViewModel
@@ -116,11 +118,27 @@ fun RecordsListScreen(
     val selectedIds by viewModel.selectedListIds.collectAsStateWithLifecycle()
 
     var pendingDeleteTarget by remember { mutableStateOf<PersonWithDocuments?>(null) }
+    var showTextOnlyPdfDialog by remember { mutableStateOf(false) }
+    var textOnlyInitialIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var pendingTextOnlyIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var pendingTextOnlyIncludeRefs by remember { mutableStateOf(true) }
 
     val zipLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/zip")
     ) { uri ->
         uri?.let { viewModel.exportListSelectionAsZip(it) }
+    }
+
+    val textOnlyPdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        if (uri != null && pendingTextOnlyIds.isNotEmpty()) {
+            viewModel.exportTextOnlyPeoplePdf(
+                selectedPersonIds = pendingTextOnlyIds,
+                includeLandRefs = pendingTextOnlyIncludeRefs,
+                destinationUri = uri,
+            )
+        }
     }
 
     if (selectionMode) {
@@ -179,6 +197,18 @@ fun RecordsListScreen(
                     actions = {
                         if (allRecords.isNotEmpty()) {
                             IconButton(
+                                onClick = {
+                                    textOnlyInitialIds = allRecords.map { it.person.id }.toSet()
+                                    showTextOnlyPdfDialog = true
+                                },
+                                modifier = Modifier.testTag("records_text_pdf_button"),
+                            ) {
+                                Icon(
+                                    Icons.Default.PictureAsPdf,
+                                    contentDescription = "Export People Summary PDF (Text Only)",
+                                )
+                            }
+                            IconButton(
                                 onClick = { viewModel.toggleListSelectionMode(true) },
                                 modifier = Modifier.testTag("toggle_multi_select_button"),
                             ) {
@@ -215,26 +245,45 @@ fun RecordsListScreen(
                     ) {
                         Button(
                             onClick = { viewModel.printSelectedFromList(context) },
+                            contentPadding = PaddingValues(horizontal = 6.dp),
                             modifier = Modifier
                                 .weight(1f)
+                                .height(48.dp)
                                 .testTag("list_print_selected_button"),
                         ) {
-                            Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Print", maxLines = 1)
+                            Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Print", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+                        }
+                        FilledTonalButton(
+                            onClick = {
+                                textOnlyInitialIds = selectedIds
+                                showTextOnlyPdfDialog = true
+                            },
+                            contentPadding = PaddingValues(horizontal = 6.dp),
+                            modifier = Modifier
+                                .weight(1.15f)
+                                .height(48.dp)
+                                .testTag("list_text_pdf_button"),
+                        ) {
+                            Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Text PDF", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                         }
                         FilledTonalButton(
                             onClick = {
                                 val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date())
                                 zipLauncher.launch("RecordVault_Export_$stamp.zip")
                             },
+                            contentPadding = PaddingValues(horizontal = 6.dp),
                             modifier = Modifier
-                                .weight(1f)
+                                .weight(0.9f)
+                                .height(48.dp)
                                 .testTag("list_export_zip_button"),
                         ) {
-                            Icon(Icons.Default.FolderZip, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("ZIP", maxLines = 1)
+                            Icon(Icons.Default.FolderZip, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("ZIP", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                         }
                         OutlinedButton(
                             onClick = {
@@ -242,13 +291,15 @@ fun RecordsListScreen(
                                 viewModel.toggleListSelectionMode(false)
                                 onOpenBatchWithSelection(ids)
                             },
+                            contentPadding = PaddingValues(horizontal = 6.dp),
                             modifier = Modifier
-                                .weight(1.1f)
+                                .weight(0.95f)
+                                .height(48.dp)
                                 .testTag("list_hierarchy_button"),
                         ) {
-                            Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Docs Tree", maxLines = 1)
+                            Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Tree", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -415,6 +466,25 @@ fun RecordsListScreen(
                 TextButton(onClick = { pendingDeleteTarget = null }) {
                     Text("Cancel")
                 }
+            },
+        )
+    }
+
+    if (showTextOnlyPdfDialog) {
+        TextOnlyPeoplePdfDialog(
+            records = allRecords,
+            initialSelectedIds = textOnlyInitialIds,
+            onDismiss = { showTextOnlyPdfDialog = false },
+            onSavePdf = { ids, includeRefs ->
+                pendingTextOnlyIds = ids
+                pendingTextOnlyIncludeRefs = includeRefs
+                showTextOnlyPdfDialog = false
+                val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date())
+                textOnlyPdfLauncher.launch("RecordVault_People_TextOnly_$stamp.pdf")
+            },
+            onSharePdf = { ids, includeRefs ->
+                showTextOnlyPdfDialog = false
+                viewModel.shareTextOnlyPeoplePdf(context, ids, includeRefs)
             },
         )
     }

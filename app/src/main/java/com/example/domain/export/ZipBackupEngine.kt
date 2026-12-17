@@ -181,6 +181,26 @@ class ZipBackupEngine(
         allRecords: List<PersonWithDocuments>,
         destinationUri: Uri,
     ): Int = withContext(Dispatchers.IO) {
+        context.contentResolver.openOutputStream(destinationUri)?.use { rawOut ->
+            writeFullBackupZipToStream(allRecords, rawOut)
+        } ?: throw IOException("Unable to open backup destination")
+        allRecords.size
+    }
+
+    suspend fun createFullBackupZipToFile(
+        allRecords: List<PersonWithDocuments>,
+        targetFile: File,
+    ): Int = withContext(Dispatchers.IO) {
+        FileOutputStream(targetFile).use { rawOut ->
+            writeFullBackupZipToStream(allRecords, rawOut)
+        }
+        allRecords.size
+    }
+
+    private fun writeFullBackupZipToStream(
+        allRecords: List<PersonWithDocuments>,
+        rawOut: java.io.OutputStream,
+    ) {
         val manifest = BackupManifest(
             schemaVersion = 1,
             exportedAt = System.currentTimeMillis(),
@@ -214,33 +234,29 @@ class ZipBackupEngine(
             }
         )
 
-        context.contentResolver.openOutputStream(destinationUri)?.use { rawOut ->
-            ZipOutputStream(BufferedOutputStream(rawOut)).use { zipOut ->
-                zipOut.putNextEntry(ZipEntry("backup.json"))
-                zipOut.write(json.encodeToString(manifest).toByteArray(Charsets.UTF_8))
-                zipOut.closeEntry()
+        ZipOutputStream(BufferedOutputStream(rawOut)).use { zipOut ->
+            zipOut.putNextEntry(ZipEntry("backup.json"))
+            zipOut.write(json.encodeToString(manifest).toByteArray(Charsets.UTF_8))
+            zipOut.closeEntry()
 
-                val addedMedia = mutableSetOf<String>()
-                allRecords.forEach { record ->
-                    listOfNotNull(
-                        record.person.photoPath,
-                        record.person.passbookPath,
-                        record.person.aadhaarPath,
-                    ).forEach { rel ->
-                        if (addedMedia.add(rel)) {
-                            writeMediaToZip(zipOut, rel)
-                        }
+            val addedMedia = mutableSetOf<String>()
+            allRecords.forEach { record ->
+                listOfNotNull(
+                    record.person.photoPath,
+                    record.person.passbookPath,
+                    record.person.aadhaarPath,
+                ).forEach { rel ->
+                    if (addedMedia.add(rel)) {
+                        writeMediaToZip(zipOut, rel)
                     }
-                    record.documents.forEach { doc ->
-                        if (addedMedia.add(doc.filePath)) {
-                            writeMediaToZip(zipOut, doc.filePath)
-                        }
+                }
+                record.documents.forEach { doc ->
+                    if (addedMedia.add(doc.filePath)) {
+                        writeMediaToZip(zipOut, doc.filePath)
                     }
                 }
             }
-        } ?: throw IOException("Unable to open backup destination")
-
-        allRecords.size
+        }
     }
 
     /**

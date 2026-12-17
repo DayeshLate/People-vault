@@ -373,18 +373,58 @@ object MahabhulekhWebScraper {
                             }
                         }
 
-                        // Fill name fields
+                        // Normalize 10-digit Indian mobile number
+                        var rawDigits = (phoneInput || '').replace(/[^0-9]/g, '');
+                        var cleanPhone = rawDigits.length > 10 ? rawDigits.slice(-10) : rawDigits;
+
+                        function findFieldLabelText(docRef, el) {
+                            var txt = '';
+                            if (el.id) {
+                                var lbl = docRef.querySelector('label[for="' + el.id.replace(/"/g, '') + '"]');
+                                if (lbl) txt += ' ' + (lbl.textContent || '');
+                            }
+                            if (el.parentElement) {
+                                txt += ' ' + (el.parentElement.textContent || '').slice(0, 120);
+                            }
+                            return txt.toLowerCase();
+                        }
+
+                        function isMobileField(meta, labelTxt, inp) {
+                            var combined = meta + ' ' + labelTxt;
+                            if (combined.indexOf('captcha') !== -1 || combined.indexOf('otp') !== -1) return false;
+                            if ((inp.type || '').toLowerCase() === 'tel') return true;
+                            return combined.indexOf('mob') !== -1 ||
+                                combined.indexOf('phone') !== -1 ||
+                                combined.indexOf('cell') !== -1 ||
+                                combined.indexOf('contact') !== -1 ||
+                                combined.indexOf('मोबाईल') !== -1 ||
+                                combined.indexOf('मोबाइल') !== -1 ||
+                                combined.indexOf('भ्रमणध्वनी') !== -1 ||
+                                combined.indexOf('दूरध्वनी') !== -1;
+                        }
+
+                        // Fill mobile and name fields
                         var parts = (fullName || '').trim().split(/\s+/).filter(Boolean);
                         var first = parts[0] || '';
                         var middle = parts.length > 2 ? parts[1] : '';
                         var last = parts.length > 1 ? parts[parts.length - 1] : '';
-                        var inputs = doc.querySelectorAll('input[type="text"], input[type="tel"], input:not([type])');
+                        var inputs = doc.querySelectorAll('input[type="text"], input[type="tel"], input[type="number"], input:not([type])');
                         var filledAnyName = false;
+                        var filledMobile = false;
                         for (var k = 0; k < inputs.length; k++) {
                             var inp = inputs[k];
-                            var meta = ((inp.id || '') + ' ' + (inp.name || '') + ' ' + (inp.placeholder || '')).toLowerCase();
+                            if (inp.disabled || inp.readOnly) continue;
+                            var meta = ((inp.id || '') + ' ' + (inp.name || '') + ' ' + (inp.placeholder || '') + ' ' + (inp.getAttribute('aria-label') || '')).toLowerCase();
                             if (meta.indexOf('captcha') !== -1) continue;
-                            if (meta.indexOf('first') !== -1 || meta.indexOf('fname') !== -1) {
+                            var labelTxt = findFieldLabelText(doc, inp);
+
+                            if (cleanPhone && isMobileField(meta, labelTxt, inp)) {
+                                if (inp.value !== cleanPhone) {
+                                    inp.value = cleanPhone;
+                                    triggerEvents(inp);
+                                }
+                                filledMobile = true;
+                            } else if (meta.indexOf('first') !== -1 || meta.indexOf('fname') !== -1) {
                                 inp.value = first; triggerEvents(inp); filledAnyName = true;
                             } else if (meta.indexOf('middle') !== -1 || meta.indexOf('mname') !== -1) {
                                 inp.value = middle; triggerEvents(inp);
@@ -392,12 +432,13 @@ object MahabhulekhWebScraper {
                                 inp.value = last; triggerEvents(inp); filledAnyName = true;
                             } else if (meta.indexOf('name') !== -1 || meta.indexOf('khatedar') !== -1 || meta.indexOf('owner') !== -1) {
                                 inp.value = fullName; triggerEvents(inp); filledAnyName = true;
-                            } else if (phoneInput && (meta.indexOf('mob') !== -1 || meta.indexOf('phone') !== -1)) {
-                                inp.value = phoneInput; triggerEvents(inp);
                             }
                         }
                         if (filledAnyName && statusParts.indexOf('Name filled') === -1) {
                             statusParts.push('Name filled');
+                        }
+                        if (filledMobile && statusParts.indexOf('Mobile filled') === -1) {
+                            statusParts.push('Mobile filled');
                         }
                     }
 
@@ -412,6 +453,42 @@ object MahabhulekhWebScraper {
                             window.MahabhulekhBridge.reportAutoFillStatus(summary);
                         }
                     }
+                }
+
+                // Watch for dynamically opened mobile/7-12 popups inside the page and auto-fill mobile number
+                if (!window.__rvMobileObserverInstalled && document.body && window.MutationObserver) {
+                    window.__rvMobileObserverInstalled = true;
+                    window.__rvLastCleanPhone = (phoneInput || '').replace(/[^0-9]/g, '').slice(-10);
+                    var moTimer = null;
+                    var mo = new MutationObserver(function() {
+                        if (!window.__rvLastCleanPhone) return;
+                        if (moTimer) clearTimeout(moTimer);
+                        moTimer = setTimeout(function() {
+                            var docsList = allDocs();
+                            for (var di = 0; di < docsList.length; di++) {
+                                var dRef = docsList[di];
+                                var mInputs = dRef.querySelectorAll('input[type="text"], input[type="tel"], input[type="number"], input:not([type])');
+                                for (var mi = 0; mi < mInputs.length; mi++) {
+                                    var mEl = mInputs[mi];
+                                    if (mEl.disabled || mEl.readOnly || mEl.value) continue;
+                                    var mMeta = ((mEl.id || '') + ' ' + (mEl.name || '') + ' ' + (mEl.placeholder || '')).toLowerCase();
+                                    var mParent = (mEl.parentElement ? (mEl.parentElement.textContent || '') : '').toLowerCase().slice(0, 120);
+                                    var comb = mMeta + ' ' + mParent;
+                                    if (comb.indexOf('captcha') === -1 && comb.indexOf('otp') === -1 &&
+                                        ((mEl.type || '').toLowerCase() === 'tel' || comb.indexOf('mob') !== -1 || comb.indexOf('phone') !== -1 || comb.indexOf('मोबाईल') !== -1 || comb.indexOf('मोबाइल') !== -1)) {
+                                        mEl.value = window.__rvLastCleanPhone;
+                                        triggerEvents(mEl);
+                                        if (window.MahabhulekhBridge) {
+                                            window.MahabhulekhBridge.reportAutoFillStatus('Mobile number auto-filled');
+                                        }
+                                    }
+                                }
+                            }
+                        }, 450);
+                    });
+                    mo.observe(document.body, { childList: true, subtree: true });
+                } else {
+                    window.__rvLastCleanPhone = (phoneInput || '').replace(/[^0-9]/g, '').slice(-10);
                 }
 
                 if (window.__rvAutoFillTimer) { clearTimeout(window.__rvAutoFillTimer); }

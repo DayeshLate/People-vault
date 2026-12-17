@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.LocationCity
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.UploadFile
@@ -51,16 +53,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.data.location.ThaneLocationData
+import com.example.data.storage.CameraCaptureHelper
 import com.example.data.storage.ImportedMediaResult
 import com.example.data.storage.MediaStorageManager
 import kotlinx.coroutines.launch
@@ -329,6 +334,7 @@ fun AttachmentSlotCard(
     onImportPdfOrFile: () -> Unit,
     onRemove: () -> Unit,
     testTagPrefix: String,
+    onTakeCameraPhoto: (() -> Unit)? = null,
 ) {
     val resolvedFile = remember(storedPath) { mediaStorage.resolveSafeFile(storedPath) }
     val isPdf = remember(storedPath) { storedPath?.endsWith(".pdf", ignoreCase = true) == true }
@@ -385,7 +391,22 @@ fun AttachmentSlotCard(
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (onTakeCameraPhoto != null) {
+                    OutlinedButton(
+                        onClick = onTakeCameraPhoto,
+                        modifier = Modifier.testTag("${testTagPrefix}_replace_camera"),
+                    ) {
+                        Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Camera")
+                    }
+                }
                 OutlinedButton(
                     onClick = onPickImage,
                     modifier = Modifier.testTag("${testTagPrefix}_replace_image"),
@@ -412,6 +433,18 @@ fun AttachmentSlotCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (onTakeCameraPhoto != null) {
+                    OutlinedButton(
+                        onClick = onTakeCameraPhoto,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("${testTagPrefix}_camera"),
+                    ) {
+                        Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Camera", maxLines = 1)
+                    }
+                }
                 OutlinedButton(
                     onClick = onPickImage,
                     modifier = Modifier
@@ -419,8 +452,8 @@ fun AttachmentSlotCard(
                         .testTag("${testTagPrefix}_pick_image"),
                 ) {
                     Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Photo")
+                    Spacer(Modifier.width(4.dp))
+                    Text("Photo", maxLines = 1)
                 }
                 OutlinedButton(
                     onClick = onImportPdfOrFile,
@@ -429,8 +462,8 @@ fun AttachmentSlotCard(
                         .testTag("${testTagPrefix}_import_file"),
                 ) {
                     Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("PDF / File")
+                    Spacer(Modifier.width(4.dp))
+                    Text("PDF / File", maxLines = 1)
                 }
             }
         }
@@ -444,11 +477,13 @@ fun TitledDocumentImportDialog(
     onDismiss: () -> Unit,
     onConfirm: (title: String, imported: ImportedMediaResult) -> Unit,
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var title by remember { mutableStateOf("") }
     var importedFile by remember { mutableStateOf<ImportedMediaResult?>(null) }
     var titleError by remember { mutableStateOf<String?>(null) }
     var fileError by remember { mutableStateOf<String?>(null) }
+    var pendingCameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
 
     val presetTitles = remember {
         listOf(
@@ -461,6 +496,23 @@ fun TitledDocumentImportDialog(
             "Domicile Certificate",
             "Electricity Bill",
         )
+    }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val capturedUri = pendingCameraUri
+        pendingCameraUri = null
+        if (success && capturedUri != null) {
+            scope.launch {
+                val res = importMedia(capturedUri, personUuid, "doc")
+                importedFile = res
+                fileError = null
+                if (title.isBlank()) {
+                    title = "Scanned Document"
+                }
+            }
+        }
     }
 
     val photoPicker = rememberLauncherForActivityResult(
@@ -533,14 +585,35 @@ fun TitledDocumentImportDialog(
                 }
 
                 Text(
-                    text = "Attach File (Photo or PDF)",
+                    text = "Attach File (Camera, Photo, or PDF)",
                     style = MaterialTheme.typography.labelLarge,
                 )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    OutlinedButton(
+                        onClick = {
+                            if (!CameraCaptureHelper.hasCameraApp(context)) {
+                                Toast.makeText(context, "No camera app available on this device", Toast.LENGTH_SHORT).show()
+                                return@OutlinedButton
+                            }
+                            val uri = CameraCaptureHelper.createTempCaptureUri(context, "doc")
+                            pendingCameraUri = uri
+                            runCatching { cameraLauncher.launch(uri) }.onFailure {
+                                pendingCameraUri = null
+                                Toast.makeText(context, "Unable to open camera", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("dialog_camera_btn"),
+                    ) {
+                        Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Camera", maxLines = 1)
+                    }
                     OutlinedButton(
                         onClick = {
                             photoPicker.launch(
@@ -553,7 +626,7 @@ fun TitledDocumentImportDialog(
                     ) {
                         Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Image")
+                        Text("Image", maxLines = 1)
                     }
                     OutlinedButton(
                         onClick = {
@@ -565,7 +638,7 @@ fun TitledDocumentImportDialog(
                     ) {
                         Icon(Icons.Default.AttachFile, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("PDF / File")
+                        Text("PDF", maxLines = 1)
                     }
                 }
 

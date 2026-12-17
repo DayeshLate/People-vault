@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -30,6 +32,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -40,6 +43,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -58,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -65,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.location.ThaneLocationData
 import com.example.data.repository.PendingDocDraft
+import com.example.data.storage.CameraCaptureHelper
 import com.example.ui.components.AttachmentSlotCard
 import com.example.ui.components.PersonAvatar
 import com.example.ui.components.ThaneLocationSection
@@ -83,6 +89,7 @@ fun PersonEditorScreen(
     onSaved: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val distinctDistricts by viewModel.distinctDistricts.collectAsStateWithLifecycle()
     val distinctTalukas by viewModel.distinctTalukas.collectAsStateWithLifecycle()
@@ -109,6 +116,9 @@ fun PersonEditorScreen(
 
     var nameError by remember { mutableStateOf<String?>(null) }
     var showAddTitledDocDialog by remember { mutableStateOf(false) }
+
+    var pendingCameraTarget by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingCameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
 
     LaunchedEffect(personId) {
         if (personId != null && !loaded) {
@@ -140,6 +150,49 @@ fun PersonEditorScreen(
                 )
             }
             loaded = true
+        }
+    }
+
+    val cameraCaptureLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val capturedUri = pendingCameraUri
+        val target = pendingCameraTarget
+        pendingCameraUri = null
+        pendingCameraTarget = null
+        if (success && capturedUri != null && target != null) {
+            scope.launch {
+                val res = viewModel.importMediaForDraft(capturedUri, draftUuid, target)
+                when (target) {
+                    "photo" -> {
+                        photoPath?.let { old -> removedMediaPaths.add(old) }
+                        photoPath = res.relativePath
+                    }
+                    "passbook" -> {
+                        passbookPath?.let { old -> removedMediaPaths.add(old) }
+                        passbookPath = res.relativePath
+                    }
+                    "aadhaar" -> {
+                        aadhaarPath?.let { old -> removedMediaPaths.add(old) }
+                        aadhaarPath = res.relativePath
+                    }
+                }
+            }
+        }
+    }
+
+    fun launchCameraFor(target: String) {
+        if (!CameraCaptureHelper.hasCameraApp(context)) {
+            Toast.makeText(context, "No camera app available on this device", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val uri = CameraCaptureHelper.createTempCaptureUri(context, target)
+        pendingCameraTarget = target
+        pendingCameraUri = uri
+        runCatching { cameraCaptureLauncher.launch(uri) }.onFailure {
+            pendingCameraTarget = null
+            pendingCameraUri = null
+            Toast.makeText(context, "Unable to open camera", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -313,17 +366,27 @@ fun PersonEditorScreen(
                             }
 
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                FilledTonalButton(
-                                    onClick = {
-                                        photoPicker.launch(
-                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                        )
-                                    },
-                                    modifier = Modifier.testTag("pick_photo_button"),
-                                ) {
-                                    Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(if (photoPath == null) "Add Photo" else "Change Photo")
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilledTonalButton(
+                                        onClick = {
+                                            photoPicker.launch(
+                                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                            )
+                                        },
+                                        modifier = Modifier.testTag("pick_photo_button"),
+                                    ) {
+                                        Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(if (photoPath == null) "Gallery" else "Change")
+                                    }
+                                    OutlinedButton(
+                                        onClick = { launchCameraFor("photo") },
+                                        modifier = Modifier.testTag("camera_photo_button"),
+                                    ) {
+                                        Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Camera")
+                                    }
                                 }
                                 if (photoPath != null) {
                                     TextButton(
@@ -417,9 +480,10 @@ fun PersonEditorScreen(
 
                         AttachmentSlotCard(
                             title = "Bank Passbook",
-                            subtitle = "Attach front page photo or PDF of bank passbook",
+                            subtitle = "Attach front page photo, camera snap, or PDF of bank passbook",
                             storedPath = passbookPath,
                             mediaStorage = viewModel.mediaStorage,
+                            onTakeCameraPhoto = { launchCameraFor("passbook") },
                             onPickImage = {
                                 passbookPhotoPicker.launch(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -439,9 +503,10 @@ fun PersonEditorScreen(
 
                         AttachmentSlotCard(
                             title = "Aadhaar Card",
-                            subtitle = "Attach Aadhaar Card photo or e-Aadhaar PDF",
+                            subtitle = "Attach Aadhaar Card photo, camera snap, or e-Aadhaar PDF",
                             storedPath = aadhaarPath,
                             mediaStorage = viewModel.mediaStorage,
+                            onTakeCameraPhoto = { launchCameraFor("aadhaar") },
                             onPickImage = {
                                 aadhaarPhotoPicker.launch(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)

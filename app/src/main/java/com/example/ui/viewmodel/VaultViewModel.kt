@@ -14,6 +14,8 @@ import com.example.BuildConfig
 import com.example.data.local.AppDatabase
 import com.example.data.local.PersonDocumentEntity
 import com.example.data.local.PersonWithDocuments
+import com.example.data.preferences.AppPreferences
+import com.example.data.preferences.ThemeMode
 import com.example.data.repository.PendingDocDraft
 import com.example.data.repository.PersonRepository
 import com.example.data.storage.MediaStorageManager
@@ -21,6 +23,8 @@ import com.example.domain.export.PdfExportEngine
 import com.example.domain.export.PersonSelectionConfig
 import com.example.domain.export.RecordsPrintDocumentAdapter
 import com.example.domain.export.ZipBackupEngine
+import com.example.domain.update.AppUpdateChecker
+import com.example.domain.update.AppUpdateStatus
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -54,10 +58,20 @@ import java.util.UUID
 class VaultViewModel(application: Application) : AndroidViewModel(application) {
 
     val mediaStorage = MediaStorageManager(application)
+    private val appPreferences = AppPreferences(application)
     private val dao = AppDatabase.getInstance(application).personDao()
     val repository = PersonRepository(dao, mediaStorage)
     val pdfEngine = PdfExportEngine(application, mediaStorage)
     val zipBackupEngine = ZipBackupEngine(application, mediaStorage, pdfEngine)
+
+    val themeMode: StateFlow<ThemeMode> = appPreferences.themeMode
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ThemeMode.SYSTEM)
+
+    val githubRepo: StateFlow<String> = appPreferences.githubRepo
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
+
+    private val _updateStatus = MutableStateFlow<AppUpdateStatus>(AppUpdateStatus.Idle)
+    val updateStatus: StateFlow<AppUpdateStatus> = _updateStatus.asStateFlow()
 
     val allRecords: StateFlow<List<PersonWithDocuments>> = repository.allPersonsWithDocuments
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -148,6 +162,34 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateSearchQuery(query: String) {
         _searchQuery.value = query
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch {
+            appPreferences.setThemeMode(mode)
+        }
+    }
+
+    fun setGithubRepo(repoSlug: String) {
+        viewModelScope.launch {
+            appPreferences.setGithubRepo(repoSlug)
+        }
+    }
+
+    fun checkForAppUpdate(repoSlugInput: String) {
+        viewModelScope.launch {
+            val normalized = AppPreferences.normalizeRepoSlug(repoSlugInput)
+            if (normalized.isEmpty()) {
+                _updateStatus.value = AppUpdateStatus.Error(
+                    "Enter a valid GitHub repository like username/RecordVault."
+                )
+                return@launch
+            }
+            appPreferences.setGithubRepo(normalized)
+            _updateStatus.value = AppUpdateStatus.Checking
+            val result = AppUpdateChecker.checkLatestRelease(normalized)
+            _updateStatus.value = result
+        }
     }
 
     fun selectDistrictFilter(district: String?) {
@@ -561,6 +603,71 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun exportTextOnlyPeoplePdf(
+        selectedPersonIds: Set<Long>,
+        includeLandRefs: Boolean,
+        destinationUri: Uri,
+    ) {
+        viewModelScope.launch {
+            val chosen = allRecords.value.filter { it.person.id in selectedPersonIds }
+            if (chosen.isEmpty()) {
+                _snackbarEvents.tryEmit("Select at least one person")
+                return@launch
+            }
+            _isBusy.value = true
+            try {
+                val ok = pdfEngine.exportTextOnlyDirectoryToUri(chosen, includeLandRefs, destinationUri)
+                _snackbarEvents.tryEmit(
+                    if (ok) "Exported text-only PDF (${chosen.size} persons)" else "Failed to write PDF"
+                )
+            } catch (e: Exception) {
+                _snackbarEvents.tryEmit("PDF export error: ${e.message ?: "Unknown"}")
+            } finally {
+                _isBusy.value = false
+            }
+        }
+    }
+
+    fun shareTextOnlyPeoplePdf(
+        context: Context,
+        selectedPersonIds: Set<Long>,
+        includeLandRefs: Boolean,
+    ) {
+        viewModelScope.launch {
+            val chosen = allRecords.value.filter { it.person.id in selectedPersonIds }
+            if (chosen.isEmpty()) {
+                _snackbarEvents.tryEmit("Select at least one person")
+                return@launch
+            }
+            _isBusy.value = true
+            try {
+                val outFile = File(
+                    context.cacheDir,
+                    "RecordVault_People_TextOnly_${UUID.randomUUID().toString().take(6)}.pdf"
+                )
+                pdfEngine.exportTextOnlyDirectoryToFile(chosen, includeLandRefs, outFile)
+                withContext(Dispatchers.Main) {
+                    val uri = FileProvider.getUriForFile(
+                        context,
+                        "${BuildConfig.APPLICATION_ID}.fileprovider",
+                        outFile,
+                    )
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "application/pdf"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        putExtra(Intent.EXTRA_SUBJECT, "RecordVault People Directory (${chosen.size} persons)")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(Intent.createChooser(intent, "Share People Summary PDF"))
+                }
+            } catch (e: Exception) {
+                _snackbarEvents.tryEmit("Unable to share PDF: ${e.message ?: "Error"}")
+            } finally {
+                _isBusy.value = false
+            }
+        }
+    }
+
     fun exportSelectedHierarchyAsZip(destinationUri: Uri) {
         viewModelScope.launch {
             val records = allRecords.value
@@ -616,6 +723,41 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
                 _snackbarEvents.tryEmit("Local backup saved ($count records)")
             } catch (e: Exception) {
                 _snackbarEvents.tryEmit("Backup failed: ${e.message ?: "Error"}")
+            } finally {
+                _isBusy.value = false
+            }
+        }
+    }
+
+    fun shareLocalBackupZip(context: Context) {
+        viewModelScope.launch {
+            val records = allRecords.value
+            if (records.isEmpty()) {
+                _snackbarEvents.tryEmit("No records to back up")
+                return@launch
+            }
+            _isBusy.value = true
+            try {
+                val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmm", java.util.Locale.getDefault())
+                    .format(java.util.Date())
+                val outFile = File(context.cacheDir, "RecordVault_Backup_$stamp.zip")
+                zipBackupEngine.createFullBackupZipToFile(records, outFile)
+                withContext(Dispatchers.Main) {
+                    val uri = FileProvider.getUriForFile(
+                        context,
+                        "${BuildConfig.APPLICATION_ID}.fileprovider",
+                        outFile,
+                    )
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "application/zip"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        putExtra(Intent.EXTRA_SUBJECT, "RecordVault Full Backup ($stamp)")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(Intent.createChooser(intent, "Send Backup Archive (.zip)"))
+                }
+            } catch (e: Exception) {
+                _snackbarEvents.tryEmit("Unable to share backup: ${e.message ?: "Error"}")
             } finally {
                 _isBusy.value = false
             }

@@ -12,6 +12,9 @@ data object BatchCenterRoute
 data object BackupRoute
 
 @Serializable
+data object SettingsRoute
+
+@Serializable
 data class PersonDetailRoute(val personId: Long)
 
 @Serializable
