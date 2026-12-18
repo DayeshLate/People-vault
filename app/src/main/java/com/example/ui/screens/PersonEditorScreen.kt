@@ -471,7 +471,8 @@ fun PersonEditorScreen(
                         OutlinedTextField(
                             value = bankAccountNumber,
                             onValueChange = { bankAccountNumber = it },
-                            label = { Text("Bank Account No") },
+                            label = { Text("Bank Account / Passbook No (Optional)") },
+                            supportingText = { Text("Optional — leave blank if not available") },
                             leadingIcon = { Icon(Icons.Default.AccountBalance, contentDescription = null) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -488,8 +489,9 @@ fun PersonEditorScreen(
                                     aadhaarNumber = filtered
                                 }
                             },
-                            label = { Text("Aadhaar Card No") },
+                            label = { Text("Aadhaar Card No (Optional)") },
                             placeholder = { Text("12-digit Aadhaar number") },
+                            supportingText = { Text("Optional — leave blank if not available") },
                             leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
