@@ -77,6 +77,7 @@ import com.example.domain.scraper.MahabhulekhWebScraper
 import com.example.domain.scraper.PortalTarget
 import com.example.domain.scraper.ScrapeInspectionResult
 import com.example.ui.viewmodel.VaultViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
@@ -101,6 +102,7 @@ fun MahabhulekhPortalView(
     var statusBanner by remember { mutableStateOf("Loading ${initialPortal.title}...") }
     var scrapeInspection by remember { mutableStateOf(ScrapeInspectionResult()) }
     val autoFillOnLoad by remember { mutableStateOf(true) }
+    var isCapturing by remember { mutableStateOf(false) }
 
     var webViewInstanceKey by remember { mutableIntStateOf(0) }
     var useSoftwareLayer by remember { mutableStateOf(false) }
@@ -112,6 +114,9 @@ fun MahabhulekhPortalView(
     val latestCategory by rememberUpdatedState(targetCategory)
     val latestInspection by rememberUpdatedState(scrapeInspection)
     val latestAutoFill by rememberUpdatedState(autoFillOnLoad)
+    val latestIsCapturing by rememberUpdatedState(isCapturing)
+    val latestPortal by rememberUpdatedState(activePortal)
+    val latestOnSavedExtract by rememberUpdatedState(onSavedExtract)
 
     val jsBridge: MahabhulekhJsBridge = remember {
         MahabhulekhJsBridge(
@@ -131,18 +136,117 @@ fun MahabhulekhPortalView(
             onCapturedBlobBase64 = { base64, mime, fileName ->
                 scope.launch {
                     val rec = currentRecord
+                    val navigateAfter = latestIsCapturing
+                    val cat = if (fileName.contains("8a", ignoreCase = true)) {
+                        PersonDocumentEntity.CATEGORY_8_A
+                    } else if (latestInspection.hasExtract) {
+                        latestInspection.detectedCategory
+                    } else {
+                        latestCategory
+                    }
                     viewModel.saveCapturedPortalBlob(
                         record = rec,
                         base64Data = base64,
                         mimeType = mime,
                         suggestedFileName = fileName,
-                        category = latestCategory,
+                        category = cat,
                         referenceNumber = latestInspection.referenceNumber,
+                        onSaved = {
+                            if (navigateAfter) {
+                                isCapturing = false
+                                latestOnSavedExtract()
+                            }
+                        },
                     )
-                    statusBanner = "Captured file directly from portal"
+                    statusBanner = "Saved PDF extract"
+                }
+            },
+            onCaptureReadyCallback = { payload ->
+                scope.launch {
+                    if (payload.mode == "pdf") {
+                        scrapeInspection = scrapeInspection.copy(
+                            hasExtract = true,
+                            detectedCategory = payload.detectedCategory,
+                            referenceNumber = payload.referenceNumber.ifBlank { scrapeInspection.referenceNumber },
+                        )
+                        statusBanner = "Saving original PDF..."
+                        return@launch
+                    }
+
+                    val web = webViewRef
+                    if (web == null) {
+                        isCapturing = false
+                        return@launch
+                    }
+
+                    val resolvedCat = payload.detectedCategory
+                    val resolvedRef = payload.referenceNumber.ifBlank { latestInspection.referenceNumber }
+                    scrapeInspection = scrapeInspection.copy(
+                        hasExtract = true,
+                        detectedCategory = resolvedCat,
+                        referenceNumber = resolvedRef,
+                    )
+
+                    web.postDelayed({
+                        val bitmap = runCatching {
+                            captureWebViewContentBitmap(
+                                webView = web,
+                                cssWidthHint = payload.contentWidth,
+                                cssHeightHint = payload.contentHeight,
+                            )
+                        }.getOrNull()
+                        runCatching {
+                            web.evaluateJavascript(MahabhulekhWebScraper.buildRestoreAfterCaptureScript(), null)
+                        }
+                        isCapturing = false
+                        if (bitmap != null) {
+                            viewModel.saveScrapedWebExtractBitmapAsPdf(
+                                record = currentRecord,
+                                bitmap = bitmap,
+                                category = resolvedCat,
+                                referenceNumber = resolvedRef,
+                                sourcePortalName = latestPortal.title,
+                                preferLandscape = payload.preferLandscape,
+                                onSaved = { latestOnSavedExtract() },
+                            )
+                        } else {
+                            statusBanner = "Could not capture extract — try reloading"
+                        }
+                    }, 340L)
                 }
             },
         )
+    }
+
+    // Safety fallback if capture callback never returns (e.g., blocked cross-origin frame)
+    LaunchedEffect(isCapturing) {
+        if (!isCapturing) return@LaunchedEffect
+        delay(5500L)
+        if (!isCapturing) return@LaunchedEffect
+        val web = webViewRef
+        if (web != null) {
+            val bitmap = runCatching { captureWebViewContentBitmap(web) }.getOrNull()
+            runCatching {
+                web.evaluateJavascript(MahabhulekhWebScraper.buildRestoreAfterCaptureScript(), null)
+            }
+            isCapturing = false
+            if (bitmap != null) {
+                val resolvedCat = if (latestInspection.hasExtract) latestInspection.detectedCategory else latestCategory
+                viewModel.saveScrapedWebExtractBitmapAsPdf(
+                    record = currentRecord,
+                    bitmap = bitmap,
+                    category = resolvedCat,
+                    referenceNumber = latestInspection.referenceNumber,
+                    sourcePortalName = latestPortal.title,
+                    preferLandscape = false,
+                    onSaved = { latestOnSavedExtract() },
+                )
+            } else {
+                statusBanner = "Page still loading — try again"
+            }
+        } else {
+            isCapturing = false
+        }
     }
 
     BackHandler(enabled = canGoBack && !rendererFailedState) {
@@ -267,34 +371,22 @@ fun MahabhulekhPortalView(
                     Button(
                         onClick = {
                             val web = webViewRef ?: return@Button
-                            web.evaluateJavascript(MahabhulekhWebScraper.buildScrapeInspectionScript(), null)
-                            val bitmap = captureWebViewContentBitmap(web)
-                            if (bitmap != null) {
-                                val resolvedCat = if (scrapeInspection.hasExtract) {
-                                    scrapeInspection.detectedCategory
-                                } else {
-                                    targetCategory
-                                }
-                                viewModel.saveScrapedWebExtractBitmapAsPdf(
-                                    record = currentRecord,
-                                    bitmap = bitmap,
-                                    category = resolvedCat,
-                                    referenceNumber = scrapeInspection.referenceNumber,
-                                    sourcePortalName = activePortal.title,
-                                    onSaved = { onSavedExtract() },
-                                )
-                            } else {
-                                statusBanner = "Page loading..."
-                            }
+                            if (isCapturing) return@Button
+                            isCapturing = true
+                            statusBanner = "Preparing full extract..."
+                            web.evaluateJavascript(
+                                MahabhulekhWebScraper.buildPrepareExtractForCaptureScript(targetCategory),
+                                null,
+                            )
                         },
-                        enabled = !rendererFailedState,
+                        enabled = !rendererFailedState && !isCapturing,
                         modifier = Modifier
                             .weight(1f)
                             .testTag("scraper_capture_save_btn"),
                     ) {
                         Icon(Icons.Default.DownloadDone, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Scrape & Save", maxLines = 1)
+                        Text(if (isCapturing) "Saving..." else "Scrape & Save", maxLines = 1)
                     }
 
                     IconButton(
@@ -475,6 +567,7 @@ fun MahabhulekhPortalView(
                             .fillMaxSize()
                             .testTag("mahabhulekh_webview"),
                         factory = { ctx ->
+                            runCatching { WebView.enableSlowWholeDocumentDraw() }
                             WebView(ctx).apply {
                                 isFocusable = true
                                 isFocusableInTouchMode = true
@@ -662,18 +755,34 @@ fun MahabhulekhPortalView(
     }
 }
 
-private fun captureWebViewContentBitmap(webView: WebView): Bitmap? {
+private fun captureWebViewContentBitmap(
+    webView: WebView,
+    cssWidthHint: Int = 0,
+    cssHeightHint: Int = 0,
+): Bitmap? {
     val widthPx = webView.width
     val viewHeightPx = webView.height
     if (widthPx <= 0 || viewHeightPx <= 0) return null
 
     @Suppress("DEPRECATION")
-    val scaledContentHeight = (webView.contentHeight * webView.scale).toInt()
-        .coerceIn(viewHeightPx, 4800)
+    val currentScale = webView.scale.takeIf { it > 0.1f } ?: webView.resources.displayMetrics.density
+    val density = webView.resources.displayMetrics.density.coerceAtLeast(1f)
 
-    val downScale = if (widthPx > 960) 960f / widthPx.toFloat() else 1f
+    @Suppress("DEPRECATION")
+    val domHeightPx = (webView.contentHeight * currentScale).toInt()
+    val hintHeightPx = if (cssHeightHint > 0) (cssHeightHint * density).toInt() else 0
+    val rawContentHeight = maxOf(domHeightPx, hintHeightPx, viewHeightPx)
+
+    val maxTotalWidth = 1600f
+    val downScale = (maxTotalWidth / widthPx.toFloat()).coerceAtMost(1f)
+    val maxBitmapHeight = 8000
+    val safeContentHeight = rawContentHeight.coerceIn(
+        viewHeightPx,
+        (maxBitmapHeight / downScale).toInt().coerceAtLeast(viewHeightPx),
+    )
+
     val outWidth = (widthPx * downScale).toInt().coerceAtLeast(320)
-    val outHeight = (scaledContentHeight * downScale).toInt().coerceAtLeast(240)
+    val outHeight = (safeContentHeight * downScale).toInt().coerceIn(240, maxBitmapHeight)
 
     val origScrollX = webView.scrollX
     val origScrollY = webView.scrollY
@@ -683,15 +792,18 @@ private fun captureWebViewContentBitmap(webView: WebView): Bitmap? {
         val canvas = Canvas(bitmap)
         canvas.drawColor(Color.WHITE)
 
+        val maxScrollY = (safeContentHeight - viewHeightPx).coerceAtLeast(0)
         var y = 0
-        while (y < scaledContentHeight) {
-            webView.scrollTo(0, y)
+        while (true) {
+            val targetY = y.coerceAtMost(maxScrollY)
+            webView.scrollTo(0, targetY)
             canvas.save()
             canvas.scale(downScale, downScale)
-            canvas.clipRect(0f, y.toFloat(), widthPx.toFloat(), (y + viewHeightPx).toFloat())
-            canvas.translate(0f, y.toFloat())
+            canvas.clipRect(0f, targetY.toFloat(), widthPx.toFloat(), (targetY + viewHeightPx).toFloat())
+            canvas.translate(0f, targetY.toFloat())
             webView.draw(canvas)
             canvas.restore()
+            if (targetY >= maxScrollY) break
             y += viewHeightPx
         }
         webView.scrollTo(origScrollX, origScrollY)

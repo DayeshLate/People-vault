@@ -34,10 +34,20 @@ data class ScrapedMatchItem(
     val elementHint: String,
 )
 
+data class CaptureReadyPayload(
+    val mode: String = "html", // "pdf" or "html"
+    val detectedCategory: String = PersonDocumentEntity.CATEGORY_7_12,
+    val referenceNumber: String = "",
+    val contentWidth: Int = 0,
+    val contentHeight: Int = 0,
+    val preferLandscape: Boolean = false,
+)
+
 class MahabhulekhJsBridge(
     private val onAutoFillStatus: (String) -> Unit,
     private val onScrapeInspection: (ScrapeInspectionResult) -> Unit,
     private val onCapturedBlobBase64: (base64Data: String, mimeType: String, fileName: String) -> Unit,
+    private val onCaptureReadyCallback: (CaptureReadyPayload) -> Unit = {},
 ) {
     @JavascriptInterface
     fun reportAutoFillStatus(message: String?) {
@@ -99,6 +109,35 @@ class MahabhulekhJsBridge(
         val cleanName = (fileName ?: "extract").replace(Regex("[^a-zA-Z0-9._-]"), "_").take(80)
         onCapturedBlobBase64(base64Payload, cleanMime, cleanName)
     }
+
+    @JavascriptInterface
+    fun onCaptureReady(jsonPayload: String?) {
+        if (jsonPayload.isNullOrBlank() || jsonPayload.length > 20_000) return
+        runCatching {
+            val obj = JSONObject(jsonPayload)
+            val mode = obj.optString("mode", "html").lowercase()
+            val rawCat = obj.optString("detectedCategory", PersonDocumentEntity.CATEGORY_7_12)
+            val cat = if (rawCat == PersonDocumentEntity.CATEGORY_8_A) {
+                PersonDocumentEntity.CATEGORY_8_A
+            } else {
+                PersonDocumentEntity.CATEGORY_7_12
+            }
+            val refNo = obj.optString("referenceNumber", "").trim().take(60)
+            val width = obj.optInt("contentWidth", 0).coerceIn(0, 4000)
+            val height = obj.optInt("contentHeight", 0).coerceIn(0, 12000)
+            val landscape = obj.optBoolean("preferLandscape", false)
+            onCaptureReadyCallback(
+                CaptureReadyPayload(
+                    mode = mode,
+                    detectedCategory = cat,
+                    referenceNumber = refNo,
+                    contentWidth = width,
+                    contentHeight = height,
+                    preferLandscape = landscape,
+                )
+            )
+        }
+    }
 }
 
 object MahabhulekhWebScraper {
@@ -131,7 +170,7 @@ object MahabhulekhWebScraper {
 
             function sendBlob(blob, filename) {
                 try {
-                    if (!blob || blob.size > 10 * 1024 * 1024) return;
+                    if (!blob || blob.size > 15 * 1024 * 1024) return;
                     var mime = (blob.type || 'application/pdf').toLowerCase();
                     if (mime.indexOf('pdf') === -1 && mime.indexOf('image/') !== 0) return;
                     var reader = new FileReader();
@@ -142,7 +181,7 @@ object MahabhulekhWebScraper {
                             window.MahabhulekhBridge.receiveBlobData(
                                 res.substring(comma + 1),
                                 mime,
-                                filename || 'mahabhulekh_extract'
+                                filename || 'mahabhulekh_extract.pdf'
                             );
                         }
                     };
@@ -150,8 +189,16 @@ object MahabhulekhWebScraper {
                 } catch (e) {}
             }
 
-            var origCreateObjectURL = URL.createObjectURL;
             window.__rvBlobRegistry = window.__rvBlobRegistry || {};
+            window.__rvLastPdfBlob = window.__rvLastPdfBlob || null;
+            window.__rvLastPdfDataUrl = window.__rvLastPdfDataUrl || null;
+
+            function rememberPdfBlob(blob) {
+                if (!blob || blob.size <= 500) return;
+                window.__rvLastPdfBlob = blob;
+            }
+
+            var origCreateObjectURL = URL.createObjectURL;
             URL.createObjectURL = function(obj) {
                 var url = origCreateObjectURL.call(URL, obj);
                 try {
@@ -159,11 +206,84 @@ object MahabhulekhWebScraper {
                         window.__rvBlobRegistry[url] = obj;
                         var t = (obj.type || '').toLowerCase();
                         if (t.indexOf('pdf') !== -1) {
-                            sendBlob(obj, 'satbara_extract.pdf');
+                            rememberPdfBlob(obj);
                         }
                     }
                 } catch (e) {}
                 return url;
+            };
+
+            // Intercept fetch() PDF responses
+            if (window.fetch) {
+                var origFetch = window.fetch;
+                window.fetch = function() {
+                    return origFetch.apply(this, arguments).then(function(resp) {
+                        try {
+                            var ct = (resp.headers && resp.headers.get('content-type') || '').toLowerCase();
+                            if (ct.indexOf('application/pdf') !== -1) {
+                                resp.clone().blob().then(function(b) {
+                                    rememberPdfBlob(b);
+                                }).catch(function() {});
+                            }
+                        } catch (e) {}
+                        return resp;
+                    });
+                };
+            }
+
+            // Intercept XHR PDF / base64 PDF responses
+            try {
+                var origOpen = XMLHttpRequest.prototype.open;
+                var origSend = XMLHttpRequest.prototype.send;
+                XMLHttpRequest.prototype.open = function(method, url) {
+                    this.__rvUrl = url || '';
+                    return origOpen.apply(this, arguments);
+                };
+                XMLHttpRequest.prototype.send = function() {
+                    var xhr = this;
+                    xhr.addEventListener('load', function() {
+                        try {
+                            var ct = (xhr.getResponseHeader('content-type') || '').toLowerCase();
+                            if (ct.indexOf('application/pdf') !== -1 && xhr.response instanceof Blob) {
+                                rememberPdfBlob(xhr.response);
+                            } else if (xhr.responseType === '' || xhr.responseType === 'text') {
+                                var txt = xhr.responseText || '';
+                                if (txt.indexOf('data:application/pdf;base64,') !== -1) {
+                                    var m = txt.match(/data:application\/pdf;base64,[A-Za-z0-9+\/=]+/);
+                                    if (m && m[0]) window.__rvLastPdfDataUrl = m[0];
+                                }
+                            }
+                        } catch (e) {}
+                    });
+                    return origSend.apply(this, arguments);
+                };
+            } catch (e) {}
+
+            // Keep popup extracts inside the same WebView instead of dropping them
+            var origWinOpen = window.open;
+            window.open = function(url) {
+                try {
+                    if (url && typeof url === 'string') {
+                        if (url.indexOf('blob:') === 0 && window.__rvBlobRegistry[url]) {
+                            rememberPdfBlob(window.__rvBlobRegistry[url]);
+                            sendBlob(window.__rvBlobRegistry[url], 'mahabhulekh_extract.pdf');
+                            return null;
+                        }
+                        if (url.indexOf('data:application/pdf;base64,') === 0) {
+                            window.__rvLastPdfDataUrl = url;
+                            var b64 = url.substring(url.indexOf(',') + 1);
+                            if (window.MahabhulekhBridge) {
+                                window.MahabhulekhBridge.receiveBlobData(b64, 'application/pdf', 'mahabhulekh_extract.pdf');
+                            }
+                            return null;
+                        }
+                        if (url.indexOf('https://') === 0 && url.indexOf('mahabhumi.gov.in') !== -1) {
+                            window.location.href = url;
+                            return window;
+                        }
+                    }
+                } catch (e) {}
+                return origWinOpen ? origWinOpen.apply(this, arguments) : null;
             };
 
             document.addEventListener('click', function(ev) {
@@ -172,8 +292,209 @@ object MahabhulekhWebScraper {
                 var href = a.getAttribute('href') || '';
                 if (href.indexOf('blob:') === 0 && window.__rvBlobRegistry[href]) {
                     sendBlob(window.__rvBlobRegistry[href], a.getAttribute('download') || 'extract.pdf');
+                } else if (href.indexOf('data:application/pdf;base64,') === 0) {
+                    var b64 = href.substring(href.indexOf(',') + 1);
+                    if (window.MahabhulekhBridge) {
+                        window.MahabhulekhBridge.receiveBlobData(b64, 'application/pdf', a.getAttribute('download') || 'extract.pdf');
+                    }
                 }
             }, true);
+
+            // Auto-expand thin/clipped 7/12 & 8A result modals/iframes into a clean full-screen readable view
+            function ensureExtractStyle() {
+                if (document.getElementById('__rv_extract_style')) return;
+                var style = document.createElement('style');
+                style.id = '__rv_extract_style';
+                style.textContent = [
+                    '.rv-expanded-extract {',
+                    '  position: fixed !important;',
+                    '  top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important;',
+                    '  width: 100vw !important; height: 100vh !important;',
+                    '  max-width: none !important; max-height: none !important;',
+                    '  min-height: 100vh !important;',
+                    '  margin: 0 !important; padding: 12px 10px 48px 10px !important;',
+                    '  background: #ffffff !important;',
+                    '  overflow: auto !important;',
+                    '  -webkit-overflow-scrolling: touch !important;',
+                    '  z-index: 2147483640 !important;',
+                    '  box-sizing: border-box !important;',
+                    '  transform: none !important;',
+                    '  border: none !important;',
+                    '  border-radius: 0 !important;',
+                    '}',
+                    '.rv-expanded-extract iframe, .rv-expanded-extract embed, .rv-expanded-extract object {',
+                    '  width: 100% !important;',
+                    '  min-height: 92vh !important;',
+                    '  height: 92vh !important;',
+                    '  border: none !important;',
+                    '}',
+                    '.rv-expanded-extract table {',
+                    '  max-width: none !important;',
+                    '  overflow: visible !important;',
+                    '}',
+                    '.rv-expanded-iframe {',
+                    '  position: fixed !important;',
+                    '  top: 0 !important; left: 0 !important;',
+                    '  width: 100vw !important; height: 100vh !important;',
+                    '  max-width: none !important; max-height: none !important;',
+                    '  z-index: 2147483640 !important;',
+                    '  background: #ffffff !important;',
+                    '  border: none !important;',
+                    '}',
+                    '#__rv_close_extract_btn {',
+                    '  position: fixed;',
+                    '  top: 10px; right: 10px;',
+                    '  z-index: 2147483647;',
+                    '  width: 48px; height: 48px;',
+                    '  border-radius: 24px;',
+                    '  border: none;',
+                    '  background: rgba(25, 28, 30, 0.88);',
+                    '  color: #ffffff;',
+                    '  font-size: 26px;',
+                    '  line-height: 48px;',
+                    '  text-align: center;',
+                    '  box-shadow: 0 2px 10px rgba(0,0,0,0.32);',
+                    '}'
+                ].join('\n');
+                (document.head || document.documentElement).appendChild(style);
+            }
+
+            function looksLikeExtractText(txt) {
+                if (!txt || txt.length < 60) return false;
+                var markers = ['VIEW ONLY', 'NOT FOR LEGAL PURPOSE', 'गाव नमुना ७', 'गाव नमुना ८', 'भोगवटादार', 'हे.आर.चौ.मी', 'हे.आर', 'खरीप', 'रब्बी', 'निर्भेळ', 'कुळ आणि खंड', 'इतर अधिकार', 'पिकाखालील क्षेत्र', '७/१२', '८अ', '7/12'];
+                var hits = 0;
+                for (var i = 0; i < markers.length; i++) {
+                    if (txt.indexOf(markers[i]) !== -1) hits++;
+                }
+                return hits >= 2;
+            }
+
+            function findExtractOverlayTarget() {
+                // 1. Check iframes / embeds / objects holding a rendered extract or PDF
+                var frames = document.querySelectorAll('iframe, embed, object');
+                for (var f = 0; f < frames.length; f++) {
+                    var fr = frames[f];
+                    var src = (fr.getAttribute('src') || fr.getAttribute('data') || '').toLowerCase();
+                    if (src.indexOf('captcha') !== -1 || src.indexOf('recaptcha') !== -1) continue;
+                    var rect = fr.getBoundingClientRect ? fr.getBoundingClientRect() : null;
+                    if (!rect || rect.width < 120) continue;
+                    var isPdfOrExtractEmbed = src.indexOf('.pdf') !== -1 ||
+                        src.indexOf('blob:') === 0 ||
+                        src.indexOf('data:application/pdf') === 0 ||
+                        src.indexOf('viewpdf') !== -1 ||
+                        src.indexOf('satbara') !== -1 ||
+                        src.indexOf('show712') !== -1 ||
+                        src.indexOf('show8a') !== -1 ||
+                        src.indexOf('extract') !== -1 ||
+                        src.indexOf('report') !== -1;
+                    var innerHasExtract = false;
+                    try {
+                        if (fr.contentDocument && fr.contentDocument.body) {
+                            innerHasExtract = looksLikeExtractText(fr.contentDocument.body.innerText || '');
+                        }
+                    } catch (e) {}
+                    if ((isPdfOrExtractEmbed || innerHasExtract) && rect.height < window.innerHeight * 0.78) {
+                        return { el: fr, isFrame: true };
+                    }
+                }
+
+                // 2. Check modal/dialog/floating/clipped containers showing 7/12 or 8A tables
+                var candidates = document.querySelectorAll('div, section, article, main');
+                var best = null;
+                var bestScore = 0;
+                for (var i = 0; i < candidates.length; i++) {
+                    var el = candidates[i];
+                    if (el.id === '__rv_capture_root' || el.id === '__rv_close_extract_btn') continue;
+                    if (el.classList && el.classList.contains('rv-expanded-extract')) return null;
+                    var cs = window.getComputedStyle ? window.getComputedStyle(el) : null;
+                    if (!cs || cs.display === 'none' || cs.visibility === 'hidden') continue;
+                    var r = el.getBoundingClientRect();
+                    if (r.width < 180 || r.height < 24 || r.height >= window.innerHeight * 0.85) continue;
+                    var hasTable = el.querySelector && el.querySelector('table');
+                    if (!hasTable) continue;
+                    var txt = el.innerText || '';
+                    if (txt.indexOf('Enter Captcha') !== -1 || txt.indexOf('सांकेतिक क्रमांक') !== -1) continue;
+                    if (!looksLikeExtractText(txt)) continue;
+
+                    var roleAttr = (el.getAttribute('role') || '').toLowerCase();
+                    var clsAttr = (el.className && typeof el.className === 'string' ? el.className : '').toLowerCase();
+                    var isDialogHint = roleAttr === 'dialog' || clsAttr.indexOf('modal') !== -1 || clsAttr.indexOf('popup') !== -1 || clsAttr.indexOf('dialog') !== -1;
+                    var isClipped = isDialogHint ||
+                        cs.overflow === 'auto' || cs.overflow === 'scroll' || cs.overflow === 'hidden' ||
+                        cs.overflowY === 'auto' || cs.overflowY === 'scroll' || cs.overflowY === 'hidden' ||
+                        cs.position === 'fixed' || cs.position === 'absolute';
+                    var isShortStrip = (r.height < 380) || (el.scrollHeight > r.height + 30);
+                    if (isClipped && isShortStrip) {
+                        var score = (cs.position === 'fixed' || cs.position === 'absolute' || isDialogHint ? 120 : 0) +
+                            Math.min(500, Math.max(0, el.scrollHeight - r.height)) +
+                            (txt.indexOf('VIEW ONLY') !== -1 ? 200 : 0) +
+                            (r.height < 240 ? 80 : 0);
+                        if (score > bestScore) {
+                            bestScore = score;
+                            best = { el: el, isFrame: false };
+                        }
+                    }
+                }
+                return best;
+            }
+
+            window.__rvCloseExpandedExtract = function() {
+                var expanded = document.querySelectorAll('.rv-expanded-extract, .rv-expanded-iframe');
+                for (var i = 0; i < expanded.length; i++) {
+                    expanded[i].classList.remove('rv-expanded-extract');
+                    expanded[i].classList.remove('rv-expanded-iframe');
+                    expanded[i].setAttribute('data-rv-dismissed', '1');
+                }
+                var btn = document.getElementById('__rv_close_extract_btn');
+                if (btn && btn.parentNode) btn.parentNode.removeChild(btn);
+                window.__rvLastPdfBlob = null;
+                window.__rvLastPdfDataUrl = null;
+            };
+
+            function showCloseBtn() {
+                if (document.getElementById('__rv_close_extract_btn')) return;
+                var btn = document.createElement('button');
+                btn.id = '__rv_close_extract_btn';
+                btn.type = 'button';
+                btn.textContent = '×';
+                btn.setAttribute('aria-label', 'Close');
+                btn.addEventListener('click', function(ev) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    window.__rvCloseExpandedExtract();
+                });
+                (document.body || document.documentElement).appendChild(btn);
+            }
+
+            function maybeExpandThinExtract() {
+                try {
+                    if (document.getElementById('__rv_capture_root')) return;
+                    if (document.querySelector('.rv-expanded-extract, .rv-expanded-iframe')) return;
+                    var hit = findExtractOverlayTarget();
+                    if (!hit || !hit.el || hit.el.getAttribute('data-rv-dismissed') === '1') return;
+                    ensureExtractStyle();
+                    if (hit.isFrame) {
+                        hit.el.classList.add('rv-expanded-iframe');
+                    } else {
+                        hit.el.classList.add('rv-expanded-extract');
+                    }
+                    showCloseBtn();
+                    if (window.MahabhulekhBridge) {
+                        window.MahabhulekhBridge.reportAutoFillStatus('7/12 / 8A ready — tap Scrape & Save');
+                    }
+                } catch (e) {}
+            }
+
+            if (!window.__rvExtractObserverInstalled && document.body && window.MutationObserver) {
+                window.__rvExtractObserverInstalled = true;
+                var exTimer = null;
+                var exMo = new MutationObserver(function() {
+                    if (exTimer) clearTimeout(exTimer);
+                    exTimer = setTimeout(maybeExpandThinExtract, 350);
+                });
+                exMo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'src'] });
+                setTimeout(maybeExpandThinExtract, 900);
+            }
 
             if (!window.__rvFocusScrollInstalled) {
                 window.__rvFocusScrollInstalled = true;
@@ -972,6 +1293,330 @@ object MahabhulekhWebScraper {
             });
             if (window.MahabhulekhBridge) {
                 window.MahabhulekhBridge.reportScrapeResult(payload);
+            }
+        })();
+    """.trimIndent()
+
+    /**
+     * Prepares the active 7/12 or 8A extract for crisp, full-page capture:
+     * 1. If a real PDF blob/data URI is available, sends the exact PDF bytes directly.
+     * 2. Otherwise isolates the actual extract table/modal/iframe into a clean unclipped white root
+     *    without the background search/CAPTCHA form so the saved PDF is full-size and readable.
+     */
+    fun buildPrepareExtractForCaptureScript(fallbackCategory: String): String {
+        val qCat = JSONObject.quote(fallbackCategory)
+        return """
+            (function() {
+                var fallbackCat = $qCat;
+
+                function sendPdfBlob(blob, cat, refNo) {
+                    try {
+                        var r = new FileReader();
+                        r.onloadend = function() {
+                            var res = r.result || '';
+                            var idx = res.indexOf(',');
+                            if (idx > -1 && window.MahabhulekhBridge) {
+                                window.MahabhulekhBridge.receiveBlobData(
+                                    res.substring(idx + 1),
+                                    'application/pdf',
+                                    (cat === '8A' ? 'khate_8a.pdf' : 'satbara_7_12.pdf')
+                                );
+                                window.MahabhulekhBridge.onCaptureReady(JSON.stringify({
+                                    mode: 'pdf',
+                                    detectedCategory: cat,
+                                    referenceNumber: refNo || ''
+                                }));
+                            }
+                        };
+                        r.readAsDataURL(blob);
+                        return true;
+                    } catch (e) {
+                        return false;
+                    }
+                }
+
+                function collectTextAndMeta() {
+                    var fullText = (document.body ? document.body.innerText : '') || '';
+                    var frames = document.querySelectorAll('iframe');
+                    for (var i = 0; i < frames.length; i++) {
+                        try {
+                            if (frames[i].contentDocument && frames[i].contentDocument.body) {
+                                fullText += '\n' + (frames[i].contentDocument.body.innerText || '');
+                            }
+                        } catch (e) {}
+                    }
+                    var is8A = fullText.indexOf('८अ') !== -1 || fullText.indexOf('8A') !== -1 || fullText.indexOf('गाव नमुना ८') !== -1;
+                    var is712 = fullText.indexOf('७/१२') !== -1 || fullText.indexOf('7/12') !== -1 || fullText.indexOf('गाव नमुना ७') !== -1 || fullText.indexOf('भोगवटादार') !== -1;
+                    var cat = (is8A && !is712) ? '8A' : (is712 ? '7/12' : fallbackCat);
+                    var refMatch = fullText.match(/(?:गट\s*(?:क्र|नं)\.?|Survey\s*No\.?|Gat\s*No\.?|खाते\s*(?:क्र|नं)\.?|Khata\s*No\.?)[\s:\-]*([0-9\/अ-हa-zA-Z\-]+)/i);
+                    var refNo = refMatch && refMatch[1] ? refMatch[1].trim() : '';
+                    return { cat: cat, refNo: refNo, fullText: fullText };
+                }
+
+                var meta = collectTextAndMeta();
+
+                // 1. Direct PDF bytes if captured via fetch / XHR / createObjectURL / data URL
+                if (window.__rvLastPdfBlob) {
+                    if (sendPdfBlob(window.__rvLastPdfBlob, meta.cat, meta.refNo)) return;
+                }
+                if (window.__rvLastPdfDataUrl && window.__rvLastPdfDataUrl.indexOf(',') > -1) {
+                    var b64Direct = window.__rvLastPdfDataUrl.substring(window.__rvLastPdfDataUrl.indexOf(',') + 1);
+                    if (window.MahabhulekhBridge) {
+                        window.MahabhulekhBridge.receiveBlobData(b64Direct, 'application/pdf', meta.cat === '8A' ? 'khate_8a.pdf' : 'satbara_7_12.pdf');
+                        window.MahabhulekhBridge.onCaptureReady(JSON.stringify({ mode: 'pdf', detectedCategory: meta.cat, referenceNumber: meta.refNo }));
+                    }
+                    return;
+                }
+                var pdfNodes = document.querySelectorAll('iframe[src], embed[src], object[data]');
+                for (var p = 0; p < pdfNodes.length; p++) {
+                    var pn = pdfNodes[p];
+                    var pSrc = pn.getAttribute('src') || pn.getAttribute('data') || '';
+                    if (pSrc.indexOf('data:application/pdf;base64,') === 0) {
+                        var b64Node = pSrc.substring(pSrc.indexOf(',') + 1);
+                        if (window.MahabhulekhBridge) {
+                            window.MahabhulekhBridge.receiveBlobData(b64Node, 'application/pdf', meta.cat === '8A' ? 'khate_8a.pdf' : 'satbara_7_12.pdf');
+                            window.MahabhulekhBridge.onCaptureReady(JSON.stringify({ mode: 'pdf', detectedCategory: meta.cat, referenceNumber: meta.refNo }));
+                        }
+                        return;
+                    }
+                    if (pSrc.indexOf('blob:') === 0 && window.__rvBlobRegistry && window.__rvBlobRegistry[pSrc]) {
+                        if (sendPdfBlob(window.__rvBlobRegistry[pSrc], meta.cat, meta.refNo)) return;
+                    }
+                }
+
+                // 2. Otherwise isolate ONLY the rendered 7/12 or 8A HTML extract cleanly into a full-size white sheet
+                function looksLikeExtract(txt) {
+                    if (!txt || txt.length < 80) return 0;
+                    var markers = ['VIEW ONLY', 'NOT FOR LEGAL PURPOSE', 'गाव नमुना ७', 'गाव नमुना ८', 'भोगवटादार', 'हे.आर.चौ.मी', 'हे.आर', 'खरीप', 'रब्बी', 'निर्भेळ', 'कुळ आणि खंड', 'इतर अधिकार', 'पिकाखालील क्षेत्र', '७/१२', '८अ'];
+                    var score = 0;
+                    for (var i = 0; i < markers.length; i++) {
+                        if (txt.indexOf(markers[i]) !== -1) score += 10;
+                    }
+                    return score;
+                }
+
+                var bestNode = null;
+                var bestDoc = document;
+                var bestScore = 0;
+
+                // First prefer already-expanded extract overlay if present
+                var expanded = document.querySelector('.rv-expanded-extract');
+                if (expanded) {
+                    bestNode = expanded;
+                    bestScore = 999;
+                }
+
+                // Check same-origin iframes (Mahabhulekh often renders full 7/12 inside an iframe)
+                var iframes = document.querySelectorAll('iframe');
+                for (var fi = 0; fi < iframes.length; fi++) {
+                    try {
+                        var idoc = iframes[fi].contentDocument;
+                        if (idoc && idoc.body) {
+                            var sc = looksLikeExtract(idoc.body.innerText || '');
+                            if (sc >= 20 && sc + 100 > bestScore) {
+                                bestScore = sc + 100;
+                                bestNode = idoc.body;
+                                bestDoc = idoc;
+                            }
+                        }
+                    } catch (e) {}
+                }
+
+                // Search main DOM for tightest container holding the entire extract without the search form
+                if (!bestNode) {
+                    var blocks = document.querySelectorAll('div, section, article, table');
+                    for (var bi = 0; bi < blocks.length; bi++) {
+                        var el = blocks[bi];
+                        if (el.id === '__rv_close_extract_btn' || el.id === '__rv_capture_root') continue;
+                        var cs = window.getComputedStyle(el);
+                        if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+                        var txt = el.innerText || '';
+                        if (txt.indexOf('Enter Captcha') !== -1 || txt.indexOf('सांकेतिक क्रमांक') !== -1) continue;
+                        var s = looksLikeExtract(txt);
+                        if (s >= 20) {
+                            // Prefer larger marker score, and among ties prefer the container holding a table
+                            var bonus = el.querySelector && el.querySelector('table') ? 15 : 0;
+                            var lenPenalty = txt.length > 15000 ? -20 : 0;
+                            var total = s + bonus + lenPenalty;
+                            if (total > bestScore) {
+                                bestScore = total;
+                                bestNode = el;
+                                bestDoc = document;
+                            }
+                        }
+                    }
+                }
+
+                // Remove any prior capture wrapper
+                var prevRoot = document.getElementById('__rv_capture_root');
+                if (prevRoot && prevRoot.parentNode) prevRoot.parentNode.removeChild(prevRoot);
+
+                var closeBtn = document.getElementById('__rv_close_extract_btn');
+                if (closeBtn) closeBtn.style.visibility = 'hidden';
+
+                var origScrollX = window.scrollX || 0;
+                var origScrollY = window.scrollY || 0;
+                window.__rvOrigScroll = { x: origScrollX, y: origScrollY };
+
+                if (bestNode) {
+                    var clone = bestNode.cloneNode(true);
+                    // Copy pixel data for any <canvas> elements (e.g., pdf.js rendered extracts)
+                    try {
+                        var srcCanvases = bestNode.querySelectorAll('canvas');
+                        var dstCanvases = clone.querySelectorAll('canvas');
+                        for (var cv = 0; cv < srcCanvases.length && cv < dstCanvases.length; cv++) {
+                            var dCtx = dstCanvases[cv].getContext('2d');
+                            if (dCtx) {
+                                dstCanvases[cv].width = srcCanvases[cv].width;
+                                dstCanvases[cv].height = srcCanvases[cv].height;
+                                dCtx.drawImage(srcCanvases[cv], 0, 0);
+                            }
+                        }
+                    } catch (e) {}
+
+                    // Remove close buttons / scripts from clone
+                    var junk = clone.querySelectorAll('script, button[id="__rv_close_extract_btn"], #__rv_close_extract_btn');
+                    for (var j = 0; j < junk.length; j++) {
+                        if (junk[j].parentNode) junk[j].parentNode.removeChild(junk[j]);
+                    }
+
+                    // Expand all nested clipped boxes inside clone
+                    var allCloned = clone.querySelectorAll('*');
+                    for (var ac = 0; ac < allCloned.length; ac++) {
+                        var ce = allCloned[ac];
+                        if (ce.style) {
+                            ce.style.maxHeight = 'none';
+                            ce.style.overflow = 'visible';
+                        }
+                    }
+                    if (clone.style) {
+                        clone.style.position = 'static';
+                        clone.style.width = '100%';
+                        clone.style.height = 'auto';
+                        clone.style.maxWidth = 'none';
+                        clone.style.maxHeight = 'none';
+                        clone.style.overflow = 'visible';
+                        clone.style.background = '#ffffff';
+                        clone.style.color = '#000000';
+                        clone.style.margin = '0';
+                        clone.style.padding = '8px';
+                        clone.style.boxSizing = 'border-box';
+                        clone.style.transform = 'none';
+                    }
+                    if (clone.classList) clone.classList.remove('rv-expanded-extract');
+
+                    window.__rvOrigDocOverflow = {
+                        htmlOverflow: document.documentElement.style.overflow || '',
+                        htmlHeight: document.documentElement.style.height || '',
+                        bodyOverflow: document.body.style.overflow || '',
+                        bodyHeight: document.body.style.height || '',
+                        bodyMargin: document.body.style.margin || '',
+                        bodyPadding: document.body.style.padding || ''
+                    };
+                    document.documentElement.style.overflow = 'visible';
+                    document.documentElement.style.height = 'auto';
+                    document.body.style.overflow = 'visible';
+                    document.body.style.height = 'auto';
+                    document.body.style.margin = '0';
+                    document.body.style.padding = '0';
+
+                    var hiddenNodes = [];
+                    var bodyKids = document.body.children;
+                    for (var hk = 0; hk < bodyKids.length; hk++) {
+                        var kid = bodyKids[hk];
+                        if (kid.tagName === 'SCRIPT' || kid.tagName === 'STYLE') continue;
+                        hiddenNodes.push({ el: kid, prevDisplay: kid.style.display });
+                        kid.style.display = 'none';
+                    }
+                    window.__rvHiddenBeforeCapture = hiddenNodes;
+
+                    var root = document.createElement('div');
+                    root.id = '__rv_capture_root';
+                    root.style.cssText = 'position:relative;top:0;left:0;width:100%;background:#ffffff;color:#000000;padding:8px;box-sizing:border-box;overflow:visible;z-index:2147483646;';
+                    var innerWrap = document.createElement('div');
+                    innerWrap.style.cssText = 'width:920px;min-width:920px;background:#ffffff;color:#000000;overflow:visible;';
+                    innerWrap.appendChild(clone);
+                    root.appendChild(innerWrap);
+
+                    // Carry over same-origin iframe styles so table borders stay crisp
+                    if (bestDoc !== document) {
+                        var ist = bestDoc.querySelectorAll('style, link[rel="stylesheet"]');
+                        for (var si = 0; si < ist.length; si++) {
+                            root.appendChild(ist[si].cloneNode(true));
+                        }
+                    }
+
+                    document.body.appendChild(root);
+                    window.scrollTo(0, 0);
+
+                    var unzoomedW = Math.max(innerWrap.scrollWidth || 0, clone.scrollWidth || 0, 920);
+                    var unzoomedH = Math.max(innerWrap.scrollHeight || 0, clone.scrollHeight || 0, 400);
+                    var viewportW = Math.max(document.documentElement.clientWidth || 0, window.innerWidth || 0, 320);
+
+                    // Fit full extract width cleanly inside WebView viewport so right columns are never clipped
+                    var fitZoom = 1.0;
+                    if (unzoomedW > viewportW - 16) {
+                        fitZoom = Math.max(0.3, (viewportW - 16) / unzoomedW);
+                        innerWrap.style.zoom = String(fitZoom);
+                    }
+                    var renderedW = Math.ceil(unzoomedW * fitZoom) + 16;
+                    var renderedH = Math.ceil(Math.max(root.scrollHeight || 0, unzoomedH * fitZoom) + 24);
+
+                    if (window.MahabhulekhBridge) {
+                        window.MahabhulekhBridge.onCaptureReady(JSON.stringify({
+                            mode: 'html',
+                            detectedCategory: meta.cat,
+                            referenceNumber: meta.refNo,
+                            contentWidth: Math.min(renderedW, 2400),
+                            contentHeight: Math.min(renderedH, 10000),
+                            preferLandscape: unzoomedW > 700 || unzoomedW >= unzoomedH * 0.85
+                        }));
+                    }
+                } else {
+                    if (window.MahabhulekhBridge) {
+                        window.MahabhulekhBridge.onCaptureReady(JSON.stringify({
+                            mode: 'html',
+                            detectedCategory: meta.cat,
+                            referenceNumber: meta.refNo,
+                            contentWidth: document.documentElement.scrollWidth || 0,
+                            contentHeight: document.documentElement.scrollHeight || 0,
+                            preferLandscape: false
+                        }));
+                    }
+                }
+            })();
+        """.trimIndent()
+    }
+
+    /**
+     * Restores the portal page after isolated full-page capture completes.
+     */
+    fun buildRestoreAfterCaptureScript(): String = """
+        (function() {
+            var root = document.getElementById('__rv_capture_root');
+            if (root && root.parentNode) root.parentNode.removeChild(root);
+            var hidden = window.__rvHiddenBeforeCapture || [];
+            for (var i = 0; i < hidden.length; i++) {
+                try {
+                    hidden[i].el.style.display = hidden[i].prevDisplay || '';
+                } catch (e) {}
+            }
+            window.__rvHiddenBeforeCapture = null;
+            if (window.__rvOrigDocOverflow) {
+                var o = window.__rvOrigDocOverflow;
+                document.documentElement.style.overflow = o.htmlOverflow;
+                document.documentElement.style.height = o.htmlHeight;
+                document.body.style.overflow = o.bodyOverflow;
+                document.body.style.height = o.bodyHeight;
+                document.body.style.margin = o.bodyMargin;
+                document.body.style.padding = o.bodyPadding;
+                window.__rvOrigDocOverflow = null;
+            }
+            var closeBtn = document.getElementById('__rv_close_extract_btn');
+            if (closeBtn) closeBtn.style.visibility = 'visible';
+            if (window.__rvOrigScroll) {
+                try { window.scrollTo(window.__rvOrigScroll.x || 0, window.__rvOrigScroll.y || 0); } catch (e) {}
+                window.__rvOrigScroll = null;
             }
         })();
     """.trimIndent()

@@ -943,11 +943,16 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
         category: String,
         referenceNumber: String,
         sourcePortalName: String,
+        preferLandscape: Boolean = false,
         onSaved: (PersonDocumentEntity) -> Unit = {},
     ) {
         viewModelScope.launch {
             _isBusy.value = true
             try {
+                if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) {
+                    _snackbarEvents.tryEmit("Captured image was empty")
+                    return@launch
+                }
                 val p = record.person
                 val safeCategory = if (category == PersonDocumentEntity.CATEGORY_8_A) {
                     PersonDocumentEntity.CATEGORY_8_A
@@ -972,9 +977,10 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
                 withContext(Dispatchers.IO) {
                     val pdfDoc = PdfDocument()
                     try {
-                        val pageW = PdfExportEngine.PAGE_WIDTH
-                        val pageH = PdfExportEngine.PAGE_HEIGHT
-                        val margin = 24f
+                        val useLandscape = preferLandscape || bitmap.width > bitmap.height
+                        val pageW = if (useLandscape) PdfExportEngine.PAGE_HEIGHT else PdfExportEngine.PAGE_WIDTH
+                        val pageH = if (useLandscape) PdfExportEngine.PAGE_WIDTH else PdfExportEngine.PAGE_HEIGHT
+                        val margin = 18f
                         val drawW = pageW - (margin * 2)
                         val drawH = pageH - (margin * 2)
 
@@ -983,7 +989,7 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
 
                         var offsetY = 0
                         var pageNum = 1
-                        while (offsetY < bitmap.height && pageNum <= 12) {
+                        while (offsetY < bitmap.height && pageNum <= 16) {
                             val currentSliceH = (bitmap.height - offsetY).coerceAtMost(sliceHeightPx)
                             val pageInfo = PdfDocument.PageInfo.Builder(pageW, pageH, pageNum++).create()
                             val page = pdfDoc.startPage(pageInfo)
@@ -1039,6 +1045,7 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
         suggestedFileName: String,
         category: String,
         referenceNumber: String,
+        onSaved: () -> Unit = {},
     ) {
         viewModelScope.launch {
             _isBusy.value = true
@@ -1058,6 +1065,7 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
                     category = category,
                     referenceNumber = referenceNumber,
                 )
+                onSaved()
             } catch (e: Exception) {
                 _snackbarEvents.tryEmit("Could not save portal file: ${e.message ?: "Error"}")
             } finally {
