@@ -232,9 +232,9 @@ fun BatchCenterScreen(
                     ) {
                         Text(
                             text = if (allRecords.isEmpty()) {
-                                "Add persons on the Records tab to select documents for printing or batch ZIP export."
+                                "No records yet"
                             } else {
-                                "No matching records in hierarchy."
+                                "No matching records"
                             },
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

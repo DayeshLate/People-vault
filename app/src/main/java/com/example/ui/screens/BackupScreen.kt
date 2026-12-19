@@ -202,11 +202,6 @@ fun BackupScreen(
                                 style = MaterialTheme.typography.titleMedium,
                             )
                         }
-                        Text(
-                            text = "Save a complete portable backup archive containing all person records, photos, bank passbooks, and PDF documents to any folder on your device, or share it to another app.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                         Button(
                             onClick = {
                                 val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date())
@@ -269,11 +264,6 @@ fun BackupScreen(
                             text = "Master Document Export",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary,
-                        )
-                        Text(
-                            text = "Export a text & numeric summary PDF for selected persons, or a complete combined PDF/print job including all attached files.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         FilledTonalButton(
                             onClick = { showTextOnlyPdfDialog = true },

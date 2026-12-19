@@ -52,6 +52,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -502,7 +503,7 @@ fun PersonDetailScreen(
                 // Bank Passbook Card
                 PrimaryAttachmentCard(
                     sectionTitle = "Bank Passbook",
-                    emptyMessage = "No bank passbook attached.",
+                    emptyMessage = "Not added",
                     storedPath = person.passbookPath,
                     personName = person.name,
                     exportFileBase = "${MediaStorageManager.sanitizeSegment(person.name)}_passbook",
@@ -523,7 +524,7 @@ fun PersonDetailScreen(
                 // Aadhaar Card Card
                 PrimaryAttachmentCard(
                     sectionTitle = "Aadhaar Card",
-                    emptyMessage = "No Aadhaar Card attached.",
+                    emptyMessage = "Not added",
                     storedPath = person.aadhaarPath,
                     personName = person.name,
                     exportFileBase = "${MediaStorageManager.sanitizeSegment(person.name)}_aadhaar",
@@ -564,19 +565,17 @@ fun PersonDetailScreen(
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.primary,
                             )
-                            FilledTonalButton(
+                            FilledTonalIconButton(
                                 onClick = { showAddTitledDocDialog = true },
                                 modifier = Modifier.testTag("detail_import_doc_button"),
                             ) {
-                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Add Titled Doc")
+                                Icon(Icons.Default.Add, contentDescription = "Add document")
                             }
                         }
 
                         if (record.documents.isEmpty()) {
                             Text(
-                                text = "Store additional PDFs or images (e.g. PAN Card, Ration Card, 7/12 Extract) with a custom title.",
+                                text = "No documents",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

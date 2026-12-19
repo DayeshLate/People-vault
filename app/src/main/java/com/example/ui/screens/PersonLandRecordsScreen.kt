@@ -350,13 +350,8 @@ fun PersonLandRecordsScreen(
                                     verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     Text(
-                                        text = "Live Portal Web Scraper (7/12 & 8A)",
+                                        text = "7/12 & 8A Portals",
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    )
-                                    Text(
-                                        text = "Opens official Maharashtra portals inside the app, auto-fills ${person.name}'s Konkan / Thane / ${person.taluka.ifBlank { "Taluka" }} / ${person.village.ifBlank { "Village" }} details, and scrapes or captures downloaded 7/12 & 8A extracts directly into this record.",
-                                        style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                                     )
                                     Row(
@@ -425,7 +420,7 @@ fun PersonLandRecordsScreen(
                                         ) {
                                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                             Spacer(Modifier.width(4.dp))
-                                            Text("Add 7/12")
+                                            Text("7/12")
                                         }
                                         FilledTonalButton(
                                             onClick = { addDialogCategory = PersonDocumentEntity.CATEGORY_8_A },
@@ -435,7 +430,7 @@ fun PersonLandRecordsScreen(
                                         ) {
                                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                             Spacer(Modifier.width(4.dp))
-                                            Text("Add 8A")
+                                            Text("8A")
                                         }
                                     }
                                     OutlinedButton(
@@ -446,7 +441,7 @@ fun PersonLandRecordsScreen(
                                     ) {
                                         Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
-                                        Text("Scan Device Folder for ${person.name}'s 7/12 & 8A")
+                                        Text("Scan Folder")
                                     }
                                 }
                             }
@@ -500,13 +495,8 @@ fun PersonLandRecordsScreen(
                                             tint = MaterialTheme.colorScheme.primary,
                                         )
                                         Text(
-                                            text = "No 7/12 or 8A documents stored yet",
+                                            text = "No 7/12 or 8A documents yet",
                                             style = MaterialTheme.typography.titleMedium,
-                                        )
-                                        Text(
-                                            text = "Open the Portal Web Scraper tab above to auto-fill & scrape extracts directly from Mahabhulekh / Digital Satbara, or import PDFs from your device.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
                                 }
@@ -726,7 +716,7 @@ private fun AddLandRecordBatchDialog(
                 OutlinedTextField(
                     value = refNo,
                     onValueChange = { refNo = it },
-                    label = { Text(if (is712) "Survey / Gat No. (Optional)" else "Khata No. (Optional)") },
+                    label = { Text(if (is712) "Survey / Gat No." else "Khata No.") },
                     placeholder = { Text(if (is712) "e.g. 45/2" else "e.g. 128") },
                     singleLine = true,
                     modifier = Modifier
@@ -736,7 +726,7 @@ private fun AddLandRecordBatchDialog(
                 OutlinedTextField(
                     value = customTitle,
                     onValueChange = { customTitle = it },
-                    label = { Text("Custom Title (Optional)") },
+                    label = { Text("Custom Title") },
                     placeholder = {
                         Text(
                             "$category — ${record.person.village.ifBlank { record.person.name }}"
@@ -746,10 +736,6 @@ private fun AddLandRecordBatchDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("land_title_input"),
-                )
-                Text(
-                    text = "Capture with Camera or select PDF / Image files:",
-                    style = MaterialTheme.typography.labelMedium,
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),

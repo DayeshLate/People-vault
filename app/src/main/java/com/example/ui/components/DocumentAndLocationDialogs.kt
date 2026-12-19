@@ -193,8 +193,8 @@ fun ThaneLocationSection(
                         onTalukaChange(it)
                         talukaExpanded = true
                     },
-                    label = { Text(if (isThane) "Taluka (Select from Thane)" else "Taluka") },
-                    placeholder = { Text("Tap to choose Taluka") },
+                    label = { Text("Taluka") },
+                    placeholder = { Text("Select Taluka") },
                     leadingIcon = { Icon(Icons.Default.Map, contentDescription = null) },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = talukaExpanded) },
                     singleLine = true,
@@ -276,24 +276,8 @@ fun ThaneLocationSection(
                         onVillageChange(it)
                         villageExpanded = true
                     },
-                    label = {
-                        Text(
-                            if (taluka.isNotBlank() && isThane) {
-                                "Village in $taluka"
-                            } else {
-                                "Village"
-                            }
-                        )
-                    },
-                    placeholder = {
-                        Text(
-                            if (taluka.isBlank() && isThane) {
-                                "Select a Taluka first, or type village"
-                            } else {
-                                "Tap to pick or type custom village"
-                            }
-                        )
-                    },
+                    label = { Text("Village") },
+                    placeholder = { Text("Select Village") },
                     leadingIcon = { Icon(Icons.Default.Place, contentDescription = null) },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = villageExpanded) },
                     singleLine = true,
@@ -424,11 +408,13 @@ fun AttachmentSlotCard(
                 }
             }
         } else {
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (subtitle.isNotBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -547,7 +533,7 @@ fun TitledDocumentImportDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Titled Document") },
+        title = { Text("Add Document") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
@@ -585,7 +571,7 @@ fun TitledDocumentImportDialog(
                 }
 
                 Text(
-                    text = "Attach File (Camera, Photo, or PDF)",
+                    text = "Attach File",
                     style = MaterialTheme.typography.labelLarge,
                 )
 

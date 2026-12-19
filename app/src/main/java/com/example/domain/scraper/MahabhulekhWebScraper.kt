@@ -314,47 +314,127 @@ object MahabhulekhWebScraper {
                     try {
                         el.dispatchEvent(new Event('input', { bubbles: true }));
                         el.dispatchEvent(new Event('change', { bubbles: true }));
+                        el.dispatchEvent(new Event('blur', { bubbles: true }));
                     } catch (e) {}
+                }
+
+                function setNativeInputValue(inp, value) {
+                    try {
+                        var proto = window.HTMLInputElement && window.HTMLInputElement.prototype;
+                        var desc = proto ? Object.getOwnPropertyDescriptor(proto, 'value') : null;
+                        if (desc && desc.set) {
+                            desc.set.call(inp, value);
+                        } else {
+                            inp.value = value;
+                        }
+                    } catch (e) {
+                        inp.value = value;
+                    }
+                    triggerEvents(inp);
+                }
+
+                function setNativeSelectValue(sel, idx, value) {
+                    try {
+                        sel.selectedIndex = idx;
+                        var proto = window.HTMLSelectElement && window.HTMLSelectElement.prototype;
+                        var desc = proto ? Object.getOwnPropertyDescriptor(proto, 'value') : null;
+                        if (desc && desc.set) {
+                            desc.set.call(sel, value);
+                        } else {
+                            sel.value = value;
+                        }
+                        if (sel.selectedIndex !== idx) {
+                            sel.selectedIndex = idx;
+                        }
+                    } catch (e) {
+                        sel.selectedIndex = idx;
+                        sel.value = value;
+                    }
+                    triggerEvents(sel);
                 }
 
                 function cleanOwnLabelText(el) {
                     if (!el) return '';
+                    if (el.nodeType === 3) {
+                        return (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+                    }
                     var tag = (el.tagName || '').toUpperCase();
-                    if (tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SCRIPT' || tag === 'STYLE') return '';
-                    if (el.querySelector && el.querySelector('select, input, textarea')) return '';
+                    if (tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SCRIPT' || tag === 'STYLE' || tag === 'OPTION') return '';
+                    if (el.querySelector && el.querySelector('select, input:not([type="hidden"]), textarea')) return '';
                     return (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80);
                 }
 
+                function isControlNode(node) {
+                    if (!node || node.nodeType !== 1) return false;
+                    var tag = (node.tagName || '').toUpperCase();
+                    if (tag === 'SELECT' || tag === 'TEXTAREA') return true;
+                    if (tag === 'INPUT' && (node.type || '').toLowerCase() !== 'hidden') return true;
+                    if (node.querySelector && node.querySelector('select, input:not([type="hidden"]), textarea')) return true;
+                    return false;
+                }
+
+                function collectPrecedingText(node) {
+                    var parts = [];
+                    var cur = node ? node.previousSibling : null;
+                    var steps = 0;
+                    while (cur && steps < 6) {
+                        steps++;
+                        if (isControlNode(cur)) break;
+                        var t = cleanOwnLabelText(cur);
+                        if (t) parts.unshift(t);
+                        cur = cur.previousSibling;
+                    }
+                    return parts.join(' ').trim().slice(0, 100);
+                }
+
                 function findFieldLabelText(docRef, el) {
-                    var txt = '';
+                    var parts = [];
                     if (el.id) {
-                        var lbl = docRef.querySelector('label[for="' + el.id.replace(/"/g, '') + '"]');
-                        if (lbl) txt += ' ' + (lbl.textContent || '');
+                        var safeId = el.id.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+                        try {
+                            var lbl = docRef.querySelector('label[for="' + safeId + '"]');
+                            if (lbl) parts.push((lbl.textContent || '').trim());
+                        } catch (e) {}
                     }
-                    if (el.getAttribute && el.getAttribute('aria-label')) {
-                        txt += ' ' + el.getAttribute('aria-label');
+                    if (el.getAttribute) {
+                        var aria = el.getAttribute('aria-label');
+                        if (aria) parts.push(aria);
+                        var titleAttr = el.getAttribute('title');
+                        if (titleAttr) parts.push(titleAttr);
                     }
-                    txt += ' ' + cleanOwnLabelText(el.previousElementSibling);
+                    var prevTxt = collectPrecedingText(el);
+                    if (prevTxt) parts.push(prevTxt);
+
                     var parent = el.parentElement;
                     if (parent) {
-                        // Only check parent text if it does NOT wrap multiple inputs/selects (avoids bleeding District/Taluka/Village labels together)
-                        var controlsInParent = parent.querySelectorAll ? parent.querySelectorAll('select, input:not([type="hidden"])').length : 99;
-                        if (controlsInParent <= 1) {
-                            var ownNodes = '';
-                            for (var c = 0; c < parent.childNodes.length; c++) {
-                                var node = parent.childNodes[c];
-                                if (node.nodeType === 3) {
-                                    ownNodes += ' ' + (node.textContent || '');
-                                } else if (node !== el) {
-                                    ownNodes += ' ' + cleanOwnLabelText(node);
+                        var pTag = (parent.tagName || '').toUpperCase();
+                        var controlsInParent = parent.querySelectorAll ? parent.querySelectorAll('select, input:not([type="hidden"]), textarea').length : 99;
+                        if (controlsInParent <= 1 || pTag === 'TD' || pTag === 'TH' || pTag === 'DD') {
+                            // Collect parent's own label/text excluding child controls
+                            var pPrev = collectPrecedingText(parent);
+                            if (pPrev) parts.push(pPrev);
+                            if (parent.closest) {
+                                var fieldWrapper = parent.closest('.form-group, .input-group, .field, .col, [class*="col-"]');
+                                if (fieldWrapper && fieldWrapper.querySelectorAll('select, input:not([type="hidden"]), textarea').length <= 1) {
+                                    var wLabels = fieldWrapper.querySelectorAll('label, span[id*="lbl" i], span[id*="Label" i], th');
+                                    for (var wl = 0; wl < wLabels.length && wl < 2; wl++) {
+                                        var lt = cleanOwnLabelText(wLabels[wl]);
+                                        if (lt) parts.push(lt);
+                                    }
                                 }
                             }
-                            txt += ' ' + ownNodes.slice(0, 80);
-                            // Handles table layouts like <td>जिल्हा निवडा</td><td><select/></td>
-                            txt += ' ' + cleanOwnLabelText(parent.previousElementSibling);
+                        }
+                        if (controlsInParent <= 1) {
+                            for (var c = 0; c < parent.childNodes.length; c++) {
+                                var node = parent.childNodes[c];
+                                if (node !== el) {
+                                    var nt = cleanOwnLabelText(node);
+                                    if (nt) parts.push(nt);
+                                }
+                            }
                         }
                     }
-                    return txt.replace(/\s+/g, ' ').toLowerCase().trim();
+                    return parts.join(' ').replace(/\s+/g, ' ').toLowerCase().trim();
                 }
 
                 function getOptionTexts(sel, limit) {
@@ -366,6 +446,16 @@ object MahabhulekhWebScraper {
                     return arr.join(' | ');
                 }
 
+                function isPlaceholderText(txt) {
+                    var t = (txt || '').toLowerCase().trim();
+                    return !t ||
+                        t.indexOf('निवडा') !== -1 ||
+                        t.indexOf('select') !== -1 ||
+                        t === '---' ||
+                        t === '--' ||
+                        t === '-';
+                }
+
                 function classifySelectRole(docRef, sel) {
                     var idName = ((sel.id || '') + ' ' + (sel.name || '')).toLowerCase();
                     var label = findFieldLabelText(docRef, sel);
@@ -373,26 +463,25 @@ object MahabhulekhWebScraper {
                     var strictMeta = idName + ' ' + label + ' ' + placeholder;
 
                     // Ignore survey/gat/khata/year/crop dropdowns
-                    if (idName.indexOf('survey') !== -1 || idName.indexOf('gat') !== -1 || idName.indexOf('khata') !== -1 || idName.indexOf('sno') !== -1 || idName.indexOf('year') !== -1) {
+                    if (/survey|gat|khata|sno|year|fasal|pik|crop|hissa|subdiv/.test(idName)) {
                         return 'other';
                     }
 
-                    // 1. Explicit ID / name checks (most reliable on Mahabhulekh & Digital Satbara ASP.NET pages)
-                    // Avoid bare substrings like 'tal' which match words such as 'digital', 'portal', or 'total'.
-                    if (/(ddlvil|vilid|vilname|vil_id|vil_name|village|vcode|ccode|gaon|gav\b)/.test(idName)) {
+                    // 1. Explicit ID / name checks (avoid bare 'tal' matching 'digital'/'portal'/'total')
+                    if (/(?:^|[^a-z])(vill?|village|vcode|ccode|gaon|gav)(?:$|[^a-z])|(ddl|drp|dd|cmb|cbo|sel|lst|btn|txt)_?vill?|vill?_?(id|name|code|ddl|drp|select|list|box)/.test(idName)) {
                         return 'village';
                     }
-                    if (/(ddltal|talid|talname|tal_id|tal_name|taluka|tehsil|tahasil|tcode|txttal)/.test(idName)) {
+                    if (/(?:^|[^a-z])(tal|taluka|tehsil|tahasil|tcode)(?:$|[^a-z])|(ddl|drp|dd|cmb|cbo|sel|lst|btn|txt)_?tal(?:uka)?|tal(?:uka)?_?(id|name|code|ddl|drp|select|list|box)/.test(idName)) {
                         return 'taluka';
                     }
-                    if (/(ddldist|distid|distname|dist_id|dist_name|district|jilha|dcode|txtdist)/.test(idName)) {
+                    if (/(?:^|[^a-z])(dist|district|jilha|dcode)(?:$|[^a-z])|(ddl|drp|dd|cmb|cbo|sel|lst|btn|txt)_?dist(?:rict)?|dist(?:rict)?_?(id|name|code|ddl|drp|select|list|box)/.test(idName)) {
                         return 'district';
                     }
-                    if (/(ddldiv|divid|divname|div_id|div_name|division|vibhag)/.test(idName)) {
+                    if (/(?:^|[^a-z])(div|division|vibhag)(?:$|[^a-z])|(ddl|drp|dd|cmb|cbo|sel|lst|btn|txt)_?div(?:ision)?|div(?:ision)?_?(id|name|code|ddl|drp|select|list|box)/.test(idName)) {
                         return 'division';
                     }
 
-                    // 2. Explicit label / first-option placeholder checks (check exact selection prompts first)
+                    // 2. Explicit label / first-option placeholder checks
                     if (strictMeta.indexOf('गाव निवडा') !== -1 || strictMeta.indexOf('select village') !== -1 || strictMeta.indexOf('village') !== -1 || strictMeta.indexOf('गाव') !== -1 || strictMeta.indexOf('गांव') !== -1) {
                         return 'village';
                     }
@@ -406,8 +495,8 @@ object MahabhulekhWebScraper {
                         return 'division';
                     }
 
-                    // 3. Disambiguated multi-option content signature (prevents Thane taluka inside Thane district from matching District!)
-                    var optsDump = getOptionTexts(sel, 20);
+                    // 3. Disambiguated multi-option content signature (scan up to 150 options so Thane near end of 36 districts matches!)
+                    var optsDump = getOptionTexts(sel, 150);
                     var hasKonkan = optsDump.indexOf('कोकण') !== -1 || optsDump.indexOf('konkan') !== -1;
                     var hasOtherDiv = optsDump.indexOf('पुणे') !== -1 || optsDump.indexOf('pune') !== -1 || optsDump.indexOf('नाशिक') !== -1 || optsDump.indexOf('nashik') !== -1 || optsDump.indexOf('नागपूर') !== -1 || optsDump.indexOf('nagpur') !== -1 || optsDump.indexOf('अमरावती') !== -1;
                     if (hasKonkan && hasOtherDiv) {
@@ -448,9 +537,7 @@ object MahabhulekhWebScraper {
                         if (matchesLocation(opts[i].text, targetText) || matchesLocation(opts[i].value, targetText)) {
                             var changed = (selectEl.selectedIndex !== i);
                             if (changed) {
-                                selectEl.selectedIndex = i;
-                                selectEl.value = opts[i].value;
-                                triggerEvents(selectEl);
+                                setNativeSelectValue(selectEl, i, opts[i].value);
                             }
                             return { matched: true, changed: changed, label: opts[i].text.trim() };
                         }
@@ -458,68 +545,192 @@ object MahabhulekhWebScraper {
                     return { matched: false, changed: false, label: '' };
                 }
 
+                function isMobileField(meta, labelTxt, inp) {
+                    var combined = meta + ' ' + labelTxt;
+                    if (combined.indexOf('captcha') !== -1 || combined.indexOf('otp') !== -1) return false;
+                    if ((inp.type || '').toLowerCase() === 'tel') return true;
+                    return combined.indexOf('mob') !== -1 ||
+                        combined.indexOf('phone') !== -1 ||
+                        combined.indexOf('cell') !== -1 ||
+                        combined.indexOf('contact') !== -1 ||
+                        combined.indexOf('मोबाईल') !== -1 ||
+                        combined.indexOf('मोबाइल') !== -1 ||
+                        combined.indexOf('भ्रमणध्वनी') !== -1 ||
+                        combined.indexOf('दूरध्वनी') !== -1;
+                }
+
+                function fillNameAndMobileFields(docRef, nameVal, phoneVal, onlyIfEmpty) {
+                    var rawDigits = (phoneVal || '').replace(/[^0-9]/g, '');
+                    var cleanPhone = rawDigits.length > 10 ? rawDigits.slice(-10) : rawDigits;
+                    var parts = (nameVal || '').trim().split(/\s+/).filter(Boolean);
+                    var first = parts[0] || '';
+                    var middle = parts.length > 2 ? parts[1] : '';
+                    var last = parts.length > 1 ? parts[parts.length - 1] : '';
+
+                    var inputs = docRef.querySelectorAll('input[type="text"], input[type="search"], input[type="tel"], input[type="number"], input:not([type])');
+                    var filledAnyName = false;
+                    var filledMobile = false;
+
+                    for (var k = 0; k < inputs.length; k++) {
+                        var inp = inputs[k];
+                        if (inp.disabled || inp.readOnly) continue;
+                        if (onlyIfEmpty && inp.value && inp.value.trim().length > 0) continue;
+                        var meta = ((inp.id || '') + ' ' + (inp.name || '') + ' ' + (inp.placeholder || '') + ' ' + (inp.getAttribute('aria-label') || '')).toLowerCase();
+                        var labelTxt = findFieldLabelText(docRef, inp);
+                        var combinedMeta = meta + ' ' + labelTxt;
+                        if (combinedMeta.indexOf('captcha') !== -1 || combinedMeta.indexOf('otp') !== -1 || combinedMeta.indexOf('कॅप्चा') !== -1) continue;
+
+                        if (cleanPhone && isMobileField(meta, labelTxt, inp)) {
+                            if (inp.value !== cleanPhone) {
+                                setNativeInputValue(inp, cleanPhone);
+                            }
+                            filledMobile = true;
+                        } else if (
+                            combinedMeta.indexOf('first') !== -1 ||
+                            combinedMeta.indexOf('fname') !== -1 ||
+                            combinedMeta.indexOf('f_name') !== -1 ||
+                            combinedMeta.indexOf('पहिले') !== -1 ||
+                            combinedMeta.indexOf('प्रथम') !== -1 ||
+                            combinedMeta.indexOf('पहिलं') !== -1
+                        ) {
+                            if (first && inp.value !== first) {
+                                setNativeInputValue(inp, first);
+                            }
+                            filledAnyName = !!first;
+                        } else if (
+                            combinedMeta.indexOf('middle') !== -1 ||
+                            combinedMeta.indexOf('mname') !== -1 ||
+                            combinedMeta.indexOf('m_name') !== -1 ||
+                            combinedMeta.indexOf('मधले') !== -1 ||
+                            combinedMeta.indexOf('वडिलांचे') !== -1 ||
+                            combinedMeta.indexOf('पतीचे') !== -1 ||
+                            combinedMeta.indexOf('father') !== -1
+                        ) {
+                            if (middle && inp.value !== middle) {
+                                setNativeInputValue(inp, middle);
+                            }
+                        } else if (
+                            combinedMeta.indexOf('last') !== -1 ||
+                            combinedMeta.indexOf('lname') !== -1 ||
+                            combinedMeta.indexOf('l_name') !== -1 ||
+                            combinedMeta.indexOf('surname') !== -1 ||
+                            combinedMeta.indexOf('आडनाव') !== -1
+                        ) {
+                            if (last && inp.value !== last) {
+                                setNativeInputValue(inp, last);
+                            }
+                            filledAnyName = !!last;
+                        } else if (
+                            combinedMeta.indexOf('full name') !== -1 ||
+                            combinedMeta.indexOf('fullname') !== -1 ||
+                            combinedMeta.indexOf('पूर्ण नाव') !== -1
+                        ) {
+                            if (nameVal && inp.value !== nameVal) {
+                                setNativeInputValue(inp, nameVal);
+                            }
+                            filledAnyName = !!nameVal;
+                        } else if (
+                            meta.indexOf('name') !== -1 ||
+                            meta.indexOf('khatedar') !== -1 ||
+                            meta.indexOf('owner') !== -1 ||
+                            labelTxt.indexOf('खातेदार') !== -1 ||
+                            labelTxt.indexOf('नाव') !== -1 ||
+                            labelTxt.indexOf('नांव') !== -1
+                        ) {
+                            // Mahabhulekh search-by-name expects ONLY the first name token
+                            if (first && inp.value !== first) {
+                                setNativeInputValue(inp, first);
+                            }
+                            filledAnyName = !!first;
+                        }
+                    }
+                    return { filledAnyName: filledAnyName, filledMobile: filledMobile };
+                }
+
+                function resolveRoleSelects(doc) {
+                    var selects = Array.prototype.slice.call(doc.querySelectorAll('select'));
+                    var divSel = null;
+                    var distSel = null;
+                    var talSel = null;
+                    var vilSel = null;
+                    var distIdx = -1;
+                    var talIdx = -1;
+
+                    for (var s = 0; s < selects.length; s++) {
+                        var sel = selects[s];
+                        var role = classifySelectRole(doc, sel);
+                        if (role === 'division' && !divSel) {
+                            divSel = sel;
+                        } else if (role === 'district' && !distSel) {
+                            distSel = sel;
+                            distIdx = s;
+                        } else if (role === 'taluka' && !talSel) {
+                            talSel = sel;
+                            talIdx = s;
+                        } else if (role === 'village' && !vilSel) {
+                            vilSel = sel;
+                        }
+                    }
+
+                    // Ordered positional fallback only for unknown adjacent selects
+                    if (distSel && !talSel && distIdx + 1 < selects.length) {
+                        var nextAfterDist = selects[distIdx + 1];
+                        if (classifySelectRole(doc, nextAfterDist) === 'unknown') {
+                            talSel = nextAfterDist;
+                            talIdx = distIdx + 1;
+                        }
+                    }
+                    if (talSel && !vilSel && talIdx + 1 < selects.length) {
+                        var nextAfterTal = selects[talIdx + 1];
+                        if (classifySelectRole(doc, nextAfterTal) === 'unknown' && nextAfterTal.options.length > 1) {
+                            vilSel = nextAfterTal;
+                        }
+                    }
+
+                    return { divSel: divSel, distSel: distSel, talSel: talSel, vilSel: vilSel };
+                }
+
                 var statusParts = [];
 
                 function runStep(attempt) {
                     var docs = allDocs();
-                    var didDivision = false;
                     var didDistrict = false;
                     var didTaluka = false;
                     var didVillage = false;
+                    var didName = false;
                     var pendingPostback = false;
+                    var clickedSearchRadio = false;
 
                     for (var d = 0; d < docs.length; d++) {
                         var doc = docs[d];
-                        var selects = Array.prototype.slice.call(doc.querySelectorAll('select'));
-
-                        var divSel = null;
-                        var distSel = null;
-                        var talSel = null;
-                        var vilSel = null;
-                        var distIdx = -1;
-                        var talIdx = -1;
-
-                        for (var s = 0; s < selects.length; s++) {
-                            var sel = selects[s];
-                            var role = classifySelectRole(doc, sel);
-                            if (role === 'division' && !divSel) {
-                                divSel = sel;
-                            } else if (role === 'district' && !distSel) {
-                                distSel = sel;
-                                distIdx = s;
-                            } else if (role === 'taluka' && !talSel) {
-                                talSel = sel;
-                                talIdx = s;
-                            } else if (role === 'village' && !vilSel) {
-                                vilSel = sel;
-                            }
-                        }
-
-                        // Positional fallbacks only if explicit role wasn't found and adjacent select is unknown
-                        if (distSel && !talSel && distIdx + 1 < selects.length) {
-                            var nextAfterDist = selects[distIdx + 1];
-                            if (classifySelectRole(doc, nextAfterDist) === 'unknown') {
-                                talSel = nextAfterDist;
-                                talIdx = distIdx + 1;
-                            }
-                        }
-                        if (talSel && !vilSel && talIdx + 1 < selects.length) {
-                            var nextAfterTal = selects[talIdx + 1];
-                            if (classifySelectRole(doc, nextAfterTal) === 'unknown' && nextAfterTal.options.length > 1) {
-                                vilSel = nextAfterTal;
-                            }
-                        }
+                        var roles = resolveRoleSelects(doc);
+                        var divSel = roles.divSel;
+                        var distSel = roles.distSel;
+                        var talSel = roles.talSel;
+                        var vilSel = roles.vilSel;
 
                         // 1. Division dropdown (landing page)
                         if (divSel) {
                             var divRes = selectInDropdown(divSel, 'konkan');
                             if (divRes.matched) {
-                                didDivision = true;
                                 if (statusParts.indexOf('Division: ' + divRes.label) === -1) statusParts.push('Division: ' + divRes.label);
-                                var goBtn = doc.querySelector('input[type="submit"][value*="Go"], button[id*="Go"], input[id*="Go"], button[type="submit"]');
-                                if (goBtn && divSel.options.length > 1 && !distSel) {
-                                    setTimeout(function() { try { goBtn.click(); } catch (e) {} }, 350);
-                                    return;
+                                if (!distSel && divSel.options.length > 1) {
+                                    var goBtn = doc.querySelector('input[type="submit"][value*="Go" i], input[type="button"][value*="Go" i], button[id*="Go" i], input[id*="Go" i], button[type="submit"], input[type="submit"]');
+                                    if (!goBtn) {
+                                        var btns = doc.querySelectorAll('a, button');
+                                        for (var bi = 0; bi < btns.length; bi++) {
+                                            var bt = (btns[bi].textContent || '').trim().toLowerCase();
+                                            if (bt === 'go' || bt === 'जा' || bt === 'पुढे जा' || bt === 'निवडा') {
+                                                goBtn = btns[bi];
+                                                break;
+                                            }
+                                        }
+                                    }
+                                    if (goBtn && !window.__rvGoClicked) {
+                                        window.__rvGoClicked = true;
+                                        setTimeout(function() { try { goBtn.click(); } catch (e) {} }, 350);
+                                        return;
+                                    }
                                 }
                             }
                         }
@@ -562,153 +773,53 @@ object MahabhulekhWebScraper {
                         }
 
                         // Select 7/12 or 8A radio / label
-                        var radios = doc.querySelectorAll('input[type="radio"], label, a, button');
+                        var radios = doc.querySelectorAll('input[type="radio"]');
                         for (var r = 0; r < radios.length; r++) {
                             var el = radios[r];
-                            var txt = (el.textContent || el.value || '').trim();
-                            var isTarget712 = targetCat === '7/12' && (txt === '7/12' || txt === '७/१२' || txt.indexOf('७/१२') !== -1 || txt.indexOf('7/12') !== -1);
-                            var isTarget8A = targetCat === '8A' && (txt === '8A' || txt === '८अ' || txt.indexOf('८अ') !== -1 || txt.indexOf('8A') !== -1);
-                            if ((isTarget712 || isTarget8A) && el.tagName === 'INPUT' && !el.checked) {
+                            var rLbl = ((el.value || '') + ' ' + findFieldLabelText(doc, el) + ' ' + (el.parentElement ? (el.parentElement.textContent || '') : '')).trim();
+                            var isTarget712 = targetCat === '7/12' && (rLbl.indexOf('७/१२') !== -1 || rLbl.indexOf('7/12') !== -1);
+                            var isTarget8A = targetCat === '8A' && (rLbl.indexOf('८अ') !== -1 || rLbl.toLowerCase().indexOf('8a') !== -1 || rLbl.indexOf('8-अ') !== -1);
+                            if ((isTarget712 || isTarget8A) && !el.checked) {
                                 el.checked = true;
                                 triggerEvents(el);
                                 try { el.click(); } catch (e) {}
+                                pendingPostback = true;
                             }
                         }
 
                         // Select "Search by Name" radio if present
-                        var searchRadios = doc.querySelectorAll('input[type="radio"]');
-                        for (var sr = 0; sr < searchRadios.length; sr++) {
-                            var sEl = searchRadios[sr];
-                            var parentTxt = (sEl.parentElement ? sEl.parentElement.textContent : '') || '';
-                            if ((parentTxt.indexOf('नाव') !== -1 || parentTxt.toLowerCase().indexOf('name') !== -1) && !sEl.checked) {
+                        for (var sr = 0; sr < radios.length; sr++) {
+                            var sEl = radios[sr];
+                            var sLbl = (findFieldLabelText(doc, sEl) + ' ' + ((sEl.parentElement ? sEl.parentElement.textContent : '') || '')).toLowerCase();
+                            if ((sLbl.indexOf('नाव') !== -1 || sLbl.indexOf('नांव') !== -1 || sLbl.indexOf('first name') !== -1 || sLbl.indexOf('by name') !== -1 || sLbl.indexOf('khatedar') !== -1) && !sEl.checked) {
                                 sEl.checked = true;
                                 triggerEvents(sEl);
                                 try { sEl.click(); } catch (e) {}
+                                clickedSearchRadio = true;
+                                pendingPostback = true;
                             }
-                        }
-
-                        // Normalize 10-digit Indian mobile number
-                        var rawDigits = (phoneInput || '').replace(/[^0-9]/g, '');
-                        var cleanPhone = rawDigits.length > 10 ? rawDigits.slice(-10) : rawDigits;
-
-                        function isMobileField(meta, labelTxt, inp) {
-                            var combined = meta + ' ' + labelTxt;
-                            if (combined.indexOf('captcha') !== -1 || combined.indexOf('otp') !== -1) return false;
-                            if ((inp.type || '').toLowerCase() === 'tel') return true;
-                            return combined.indexOf('mob') !== -1 ||
-                                combined.indexOf('phone') !== -1 ||
-                                combined.indexOf('cell') !== -1 ||
-                                combined.indexOf('contact') !== -1 ||
-                                combined.indexOf('मोबाईल') !== -1 ||
-                                combined.indexOf('मोबाइल') !== -1 ||
-                                combined.indexOf('भ्रमणध्वनी') !== -1 ||
-                                combined.indexOf('दूरध्वनी') !== -1;
                         }
 
                         // Fill mobile and name fields (First Name gets ONLY first token)
-                        var parts = (fullName || '').trim().split(/\s+/).filter(Boolean);
-                        var first = parts[0] || '';
-                        var middle = parts.length > 2 ? parts[1] : '';
-                        var last = parts.length > 1 ? parts[parts.length - 1] : '';
-                        var inputs = doc.querySelectorAll('input[type="text"], input[type="tel"], input[type="number"], input:not([type])');
-                        var filledAnyName = false;
-                        var filledMobile = false;
-                        for (var k = 0; k < inputs.length; k++) {
-                            var inp = inputs[k];
-                            if (inp.disabled || inp.readOnly) continue;
-                            var meta = ((inp.id || '') + ' ' + (inp.name || '') + ' ' + (inp.placeholder || '') + ' ' + (inp.getAttribute('aria-label') || '')).toLowerCase();
-                            if (meta.indexOf('captcha') !== -1) continue;
-                            var labelTxt = findFieldLabelText(doc, inp);
-                            var combinedMeta = meta + ' ' + labelTxt;
-
-                            if (cleanPhone && isMobileField(meta, labelTxt, inp)) {
-                                if (inp.value !== cleanPhone) {
-                                    inp.value = cleanPhone;
-                                    triggerEvents(inp);
-                                }
-                                filledMobile = true;
-                            } else if (
-                                combinedMeta.indexOf('first') !== -1 ||
-                                combinedMeta.indexOf('fname') !== -1 ||
-                                combinedMeta.indexOf('f_name') !== -1 ||
-                                combinedMeta.indexOf('पहिले') !== -1 ||
-                                combinedMeta.indexOf('प्रथम') !== -1 ||
-                                combinedMeta.indexOf('पहिलं') !== -1
-                            ) {
-                                if (inp.value !== first) {
-                                    inp.value = first;
-                                    triggerEvents(inp);
-                                }
-                                filledAnyName = true;
-                            } else if (
-                                combinedMeta.indexOf('middle') !== -1 ||
-                                combinedMeta.indexOf('mname') !== -1 ||
-                                combinedMeta.indexOf('m_name') !== -1 ||
-                                combinedMeta.indexOf('मधले') !== -1 ||
-                                combinedMeta.indexOf('वडिलांचे') !== -1 ||
-                                combinedMeta.indexOf('पतीचे') !== -1 ||
-                                combinedMeta.indexOf('father') !== -1
-                            ) {
-                                if (inp.value !== middle) {
-                                    inp.value = middle;
-                                    triggerEvents(inp);
-                                }
-                            } else if (
-                                combinedMeta.indexOf('last') !== -1 ||
-                                combinedMeta.indexOf('lname') !== -1 ||
-                                combinedMeta.indexOf('l_name') !== -1 ||
-                                combinedMeta.indexOf('surname') !== -1 ||
-                                combinedMeta.indexOf('आडनाव') !== -1
-                            ) {
-                                if (inp.value !== last) {
-                                    inp.value = last;
-                                    triggerEvents(inp);
-                                }
-                                filledAnyName = true;
-                            } else if (
-                                meta.indexOf('full name') !== -1 ||
-                                meta.indexOf('fullname') !== -1
-                            ) {
-                                if (inp.value !== fullName) {
-                                    inp.value = fullName;
-                                    triggerEvents(inp);
-                                }
-                                filledAnyName = true;
-                            } else if (
-                                meta.indexOf('name') !== -1 ||
-                                meta.indexOf('khatedar') !== -1 ||
-                                meta.indexOf('owner') !== -1 ||
-                                labelTxt.indexOf('खातेदार') !== -1 ||
-                                labelTxt.indexOf('नाव') !== -1 ||
-                                labelTxt.indexOf('नांव') !== -1
-                            ) {
-                                // Mahabhulekh search-by-name / first-name box expects ONLY first name
-                                if (inp.value !== first) {
-                                    inp.value = first;
-                                    triggerEvents(inp);
-                                }
-                                filledAnyName = true;
-                            }
+                        var fillRes = fillNameAndMobileFields(doc, fullName, phoneInput, false);
+                        if (fillRes.filledAnyName) {
+                            didName = true;
+                            if (statusParts.indexOf('Name filled') === -1) statusParts.push('Name filled');
                         }
-                        if (filledAnyName && statusParts.indexOf('First name filled') === -1) {
-                            statusParts.push('First name filled');
-                        }
-                        if (filledMobile && statusParts.indexOf('Mobile filled') === -1) {
+                        if (fillRes.filledMobile && statusParts.indexOf('Mobile filled') === -1) {
                             statusParts.push('Mobile filled');
                         }
                     }
 
-                    var needMore = pendingPostback || !didTaluka || (villageInput && !didVillage);
-                    if (attempt < 16 && needMore) {
+                    var needMore = pendingPostback || clickedSearchRadio || !didDistrict || !didTaluka || (villageInput && !didVillage) || (fullName && !didName);
+                    if (attempt < 20 && needMore) {
                         if (window.__rvAutoFillTimer) { clearTimeout(window.__rvAutoFillTimer); }
-                        window.__rvAutoFillTimer = setTimeout(function() { runStep(attempt + 1); }, 700);
-                    } else {
-                        var summary = statusParts.length > 0
-                            ? statusParts.join(' • ')
-                            : 'Portal ready — select division or solve CAPTCHA';
-                        if (window.MahabhulekhBridge) {
-                            window.MahabhulekhBridge.reportAutoFillStatus(summary);
-                        }
+                        window.__rvAutoFillTimer = setTimeout(function() { runStep(attempt + 1); }, 650);
+                    }
+                    if (window.MahabhulekhBridge && statusParts.length > 0) {
+                        window.MahabhulekhBridge.reportAutoFillStatus(statusParts.join(' • '));
+                    } else if (window.MahabhulekhBridge && attempt >= 4) {
+                        window.MahabhulekhBridge.reportAutoFillStatus('Ready');
                     }
                 }
 
@@ -718,7 +829,7 @@ object MahabhulekhWebScraper {
                     taluka: talukaInput,
                     village: villageInput,
                     fullName: fullName,
-                    cleanPhone: (phoneInput || '').replace(/[^0-9]/g, '').slice(-10)
+                    phoneInput: phoneInput
                 };
 
                 if (!window.__rvDomObserverInstalled && document.body && window.MutationObserver) {
@@ -732,44 +843,45 @@ object MahabhulekhWebScraper {
                             var docsList = allDocs();
                             for (var di = 0; di < docsList.length; di++) {
                                 var dRef = docsList[di];
-                                // Auto-fill newly loaded Taluka / Village dropdowns if still on placeholder
-                                var sels = dRef.querySelectorAll('select');
-                                for (var si = 0; si < sels.length; si++) {
-                                    var sEl = sels[si];
-                                    var curTxt = sEl.options[sEl.selectedIndex] ? (sEl.options[sEl.selectedIndex].text || '').toLowerCase() : '';
-                                    var isUnselected = !curTxt || curTxt.indexOf('निवडा') !== -1 || curTxt.indexOf('select') !== -1 || curTxt === '---' || curTxt === '--';
-                                    if (!isUnselected) continue;
-                                    var sRole = classifySelectRole(dRef, sEl);
-                                    if (sRole === 'taluka' && cfg.taluka) {
-                                        var tRes = selectInDropdown(sEl, cfg.taluka);
-                                        if (tRes.matched && window.MahabhulekhBridge) {
-                                            window.MahabhulekhBridge.reportAutoFillStatus('Taluka selected: ' + tRes.label);
-                                        }
-                                    } else if (sRole === 'village' && cfg.village) {
-                                        var vRes = selectInDropdown(sEl, cfg.village);
-                                        if (vRes.matched && window.MahabhulekhBridge) {
-                                            window.MahabhulekhBridge.reportAutoFillStatus('Village selected: ' + vRes.label);
+                                var roles = resolveRoleSelects(dRef);
+                                var changedDist = false;
+                                var changedTal = false;
+
+                                if (roles.distSel && cfg.district) {
+                                    var dCur = roles.distSel.options[roles.distSel.selectedIndex];
+                                    if (!dCur || isPlaceholderText(dCur.text)) {
+                                        var dRes = selectInDropdown(roles.distSel, cfg.district);
+                                        if (dRes.matched && dRes.changed) {
+                                            changedDist = true;
+                                            if (window.MahabhulekhBridge) window.MahabhulekhBridge.reportAutoFillStatus('District: ' + dRes.label);
                                         }
                                     }
                                 }
-                                // Auto-fill mobile inputs inside newly opened popups
-                                if (cfg.cleanPhone) {
-                                    var mInputs = dRef.querySelectorAll('input[type="text"], input[type="tel"], input[type="number"], input:not([type])');
-                                    for (var mi = 0; mi < mInputs.length; mi++) {
-                                        var mEl = mInputs[mi];
-                                        if (mEl.disabled || mEl.readOnly || mEl.value) continue;
-                                        var mMeta = ((mEl.id || '') + ' ' + (mEl.name || '') + ' ' + (mEl.placeholder || '')).toLowerCase();
-                                        var mParent = findFieldLabelText(dRef, mEl);
-                                        var comb = mMeta + ' ' + mParent;
-                                        if (comb.indexOf('captcha') === -1 && comb.indexOf('otp') === -1 &&
-                                            ((mEl.type || '').toLowerCase() === 'tel' || comb.indexOf('mob') !== -1 || comb.indexOf('phone') !== -1 || comb.indexOf('मोबाईल') !== -1 || comb.indexOf('मोबाइल') !== -1)) {
-                                            mEl.value = cfg.cleanPhone;
-                                            triggerEvents(mEl);
-                                            if (window.MahabhulekhBridge) {
-                                                window.MahabhulekhBridge.reportAutoFillStatus('Mobile number auto-filled');
-                                            }
+                                if (roles.talSel && cfg.taluka && !changedDist) {
+                                    var tCur = roles.talSel.options[roles.talSel.selectedIndex];
+                                    if (!tCur || isPlaceholderText(tCur.text)) {
+                                        var tRes = selectInDropdown(roles.talSel, cfg.taluka);
+                                        if (tRes.matched && tRes.changed) {
+                                            changedTal = true;
+                                            if (window.MahabhulekhBridge) window.MahabhulekhBridge.reportAutoFillStatus('Taluka: ' + tRes.label);
                                         }
                                     }
+                                }
+                                if (roles.vilSel && cfg.village && !changedDist && !changedTal) {
+                                    var vCur = roles.vilSel.options[roles.vilSel.selectedIndex];
+                                    if (!vCur || isPlaceholderText(vCur.text)) {
+                                        var vRes = selectInDropdown(roles.vilSel, cfg.village);
+                                        if (vRes.matched && vRes.changed && window.MahabhulekhBridge) {
+                                            window.MahabhulekhBridge.reportAutoFillStatus('Village: ' + vRes.label);
+                                        }
+                                    }
+                                }
+                                // Fill empty Name & Mobile inputs that appear dynamically after postbacks/popups
+                                var mRes = fillNameAndMobileFields(dRef, cfg.fullName, cfg.phoneInput, true);
+                                if (mRes.filledAnyName && window.MahabhulekhBridge) {
+                                    window.MahabhulekhBridge.reportAutoFillStatus('Name filled');
+                                } else if (mRes.filledMobile && window.MahabhulekhBridge) {
+                                    window.MahabhulekhBridge.reportAutoFillStatus('Mobile filled');
                                 }
                             }
                         }, 450);
@@ -777,6 +889,7 @@ object MahabhulekhWebScraper {
                     mo.observe(document.body, { childList: true, subtree: true });
                 }
 
+                window.__rvGoClicked = false;
                 if (window.__rvAutoFillTimer) { clearTimeout(window.__rvAutoFillTimer); }
                 runStep(0);
             })();

@@ -763,15 +763,8 @@ private fun EmptyRecordsView(
             )
             Spacer(Modifier.height(20.dp))
             Text(
-                text = "Your RecordVault is empty",
+                text = "No records yet",
                 style = MaterialTheme.typography.headlineSmall,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "Add people with their phone, district, taluka, village, bank account, passbook photo, and PDF documents.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(20.dp))
@@ -794,13 +787,6 @@ private fun EmptyRecordsView(
             Text(
                 text = "No matching records",
                 style = MaterialTheme.typography.titleLarge,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "Try a different name, village, phone number, or clear your filter.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(16.dp))
             AssistChip(

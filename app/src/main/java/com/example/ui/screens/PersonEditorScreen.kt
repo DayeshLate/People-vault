@@ -40,6 +40,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -471,8 +472,7 @@ fun PersonEditorScreen(
                         OutlinedTextField(
                             value = bankAccountNumber,
                             onValueChange = { bankAccountNumber = it },
-                            label = { Text("Bank Account / Passbook No (Optional)") },
-                            supportingText = { Text("Optional — leave blank if not available") },
+                            label = { Text("Bank Account No") },
                             leadingIcon = { Icon(Icons.Default.AccountBalance, contentDescription = null) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -489,9 +489,7 @@ fun PersonEditorScreen(
                                     aadhaarNumber = filtered
                                 }
                             },
-                            label = { Text("Aadhaar Card No (Optional)") },
-                            placeholder = { Text("12-digit Aadhaar number") },
-                            supportingText = { Text("Optional — leave blank if not available") },
+                            label = { Text("Aadhaar Card No") },
                             leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -504,7 +502,7 @@ fun PersonEditorScreen(
 
                         AttachmentSlotCard(
                             title = "Bank Passbook",
-                            subtitle = "Attach front page photo, camera snap, or PDF of bank passbook",
+                            subtitle = "",
                             storedPath = passbookPath,
                             mediaStorage = viewModel.mediaStorage,
                             onTakeCameraPhoto = { launchCameraFor("passbook") },
@@ -527,7 +525,7 @@ fun PersonEditorScreen(
 
                         AttachmentSlotCard(
                             title = "Aadhaar Card",
-                            subtitle = "Attach Aadhaar Card photo, camera snap, or e-Aadhaar PDF",
+                            subtitle = "",
                             storedPath = aadhaarPath,
                             mediaStorage = viewModel.mediaStorage,
                             onTakeCameraPhoto = { launchCameraFor("aadhaar") },
@@ -548,31 +546,22 @@ fun PersonEditorScreen(
 
                         HorizontalDivider()
 
-                        // Custom-Titled Additional Documents
+                        // Other Documents
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Other Documents (${pendingDocs.size})",
-                                    style = MaterialTheme.typography.titleSmall,
-                                )
-                                Text(
-                                    text = "Give any custom title and store PDF or image",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            FilledTonalButton(
+                            Text(
+                                text = "Other Documents (${pendingDocs.size})",
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                            FilledTonalIconButton(
                                 onClick = { showAddTitledDocDialog = true },
                                 modifier = Modifier.testTag("add_other_doc_button"),
                             ) {
-                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Add Doc")
+                                Icon(Icons.Default.Add, contentDescription = "Add document")
                             }
                         }
 

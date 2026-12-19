@@ -132,11 +132,6 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.titleMedium,
                             )
                         }
-                        Text(
-                            text = "Switch between Light, Dark, or follow your device system theme.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
 
                         SingleChoiceSegmentedButtonRow(
                             modifier = Modifier.fillMaxWidth(),
@@ -204,12 +199,6 @@ fun SettingsScreen(
                                 )
                             }
                         }
-
-                        Text(
-                            text = "Check your GitHub Releases for a newer APK build. Installing a newer build over the app keeps all saved records and documents intact.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
 
                         OutlinedTextField(
                             value = repoInput,
@@ -413,13 +402,8 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.primary,
                         )
                         Text(
-                            text = "${records.size} person records • ${formatFileSize(mediaBytes)} local vault media",
+                            text = "${records.size} records • ${formatFileSize(mediaBytes)}",
                             style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            text = "All person details, photos, Aadhaar, bank passbooks, 7/12 & 8A documents are stored privately on your device.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }

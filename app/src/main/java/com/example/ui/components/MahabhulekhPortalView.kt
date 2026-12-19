@@ -35,7 +35,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Language
@@ -47,7 +46,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -167,8 +165,18 @@ fun MahabhulekhPortalView(
         val targetUrl = activePortal.homeUrl
         if (currentUrl != targetUrl && web.url != targetUrl) {
             currentUrl = targetUrl
-            statusBanner = "Opening ${activePortal.title}..."
+            statusBanner = "Loading ${activePortal.title}..."
             web.loadUrl(targetUrl)
+        }
+    }
+
+    LaunchedEffect(webViewRef, targetCategory) {
+        val web = webViewRef ?: return@LaunchedEffect
+        if (latestAutoFill) {
+            web.evaluateJavascript(
+                MahabhulekhWebScraper.buildAutoFillScript(currentRecord.person, targetCategory),
+                null,
+            )
         }
     }
 
@@ -250,31 +258,12 @@ fun MahabhulekhPortalView(
                     )
                 }
 
-                // Row 2: Scraper Actions + Browser Nav
+                // Row 2: Scrape & Save + Browser Nav
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    FilledTonalButton(
-                        onClick = {
-                            val web = webViewRef ?: return@FilledTonalButton
-                            statusBanner = "Auto-filling ${record.person.name}'s location & name..."
-                            web.evaluateJavascript(
-                                MahabhulekhWebScraper.buildAutoFillScript(currentRecord.person, targetCategory),
-                                null,
-                            )
-                        },
-                        enabled = !rendererFailedState,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("scraper_autofill_btn"),
-                    ) {
-                        Icon(Icons.Default.AutoFixHigh, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Auto-Fill", maxLines = 1)
-                    }
-
                     Button(
                         onClick = {
                             val web = webViewRef ?: return@Button
@@ -295,12 +284,12 @@ fun MahabhulekhPortalView(
                                     onSaved = { onSavedExtract() },
                                 )
                             } else {
-                                statusBanner = "Page is still rendering — wait a moment and tap Scrape & Save again"
+                                statusBanner = "Page loading..."
                             }
                         },
                         enabled = !rendererFailedState,
                         modifier = Modifier
-                            .weight(1.2f)
+                            .weight(1f)
                             .testTag("scraper_capture_save_btn"),
                     ) {
                         Icon(Icons.Default.DownloadDone, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -454,13 +443,8 @@ fun MahabhulekhPortalView(
                                 modifier = Modifier.size(40.dp),
                             )
                             Text(
-                                text = "Portal page reset to protect memory",
+                                text = "Portal reset",
                                 style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                text = "The browser renderer stopped while loading ${activePortal.title}. Tap below to reload safely.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Button(
                                 onClick = {
@@ -550,6 +534,17 @@ fun MahabhulekhPortalView(
                                         return false
                                     }
 
+                                    override fun onPageCommitVisible(view: WebView?, url: String?) {
+                                        super.onPageCommitVisible(view, url)
+                                        val web = view ?: return
+                                        if (latestAutoFill) {
+                                            web.evaluateJavascript(
+                                                MahabhulekhWebScraper.buildAutoFillScript(currentRecord.person, latestCategory),
+                                                null,
+                                            )
+                                        }
+                                    }
+
                                     override fun onPageFinished(view: WebView?, url: String?) {
                                         super.onPageFinished(view, url)
                                         val web = view ?: return
@@ -563,6 +558,15 @@ fun MahabhulekhPortalView(
                                                 MahabhulekhWebScraper.buildAutoFillScript(currentRecord.person, latestCategory),
                                                 null,
                                             )
+                                            // Second pass shortly after for client-side/redirected portals
+                                            web.postDelayed({
+                                                if (latestAutoFill) {
+                                                    web.evaluateJavascript(
+                                                        MahabhulekhWebScraper.buildAutoFillScript(currentRecord.person, latestCategory),
+                                                        null,
+                                                    )
+                                                }
+                                            }, 1200L)
                                         }
                                         web.evaluateJavascript(MahabhulekhWebScraper.buildScrapeInspectionScript(), null)
                                     }

@@ -122,13 +122,6 @@ fun TextOnlyPeoplePdfDialog(
                     }
                 }
 
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "Select the persons to include. Exports only text and numeric fields (Name, Phone, District, Taluka, Village, Bank No, Aadhaar No). Photos and scanned files are excluded.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
                 Spacer(Modifier.height(12.dp))
 
                 OutlinedTextField(
