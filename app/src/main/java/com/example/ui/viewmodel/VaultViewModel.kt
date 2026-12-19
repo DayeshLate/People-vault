@@ -22,6 +22,7 @@ import com.example.data.storage.MediaStorageManager
 import com.example.domain.export.PdfExportEngine
 import com.example.domain.export.PersonSelectionConfig
 import com.example.domain.export.RecordsPrintDocumentAdapter
+import com.example.domain.export.BackupArchivePreview
 import com.example.domain.export.ZipBackupEngine
 import com.example.domain.update.AppUpdateChecker
 import com.example.domain.update.AppUpdateStatus
@@ -764,6 +765,19 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
             } finally {
                 _isBusy.value = false
             }
+        }
+    }
+
+    suspend fun inspectBackupArchive(sourceUri: Uri): Result<BackupArchivePreview> {
+        _isBusy.value = true
+        return try {
+            Result.success(zipBackupEngine.inspectBackupZip(sourceUri))
+        } catch (e: Exception) {
+            val msg = e.message ?: "Invalid backup archive"
+            _snackbarEvents.tryEmit(msg)
+            Result.failure(e)
+        } finally {
+            _isBusy.value = false
         }
     }
 

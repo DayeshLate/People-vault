@@ -230,7 +230,7 @@ fun SettingsScreen(
                                         color = MaterialTheme.colorScheme.onPrimary,
                                     )
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Checking...")
+                                    Text("Checking...", maxLines = 1)
                                 } else {
                                     Icon(
                                         Icons.Default.SystemUpdate,
@@ -238,7 +238,7 @@ fun SettingsScreen(
                                         modifier = Modifier.size(18.dp),
                                     )
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Update Application")
+                                    Text("Check Update", maxLines = 1)
                                 }
                             }
 

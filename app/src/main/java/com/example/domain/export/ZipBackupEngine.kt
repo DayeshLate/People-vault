@@ -58,6 +58,19 @@ data class BackupDocument(
     val createdAt: Long,
 )
 
+data class BackupArchivePreview(
+    val exportedAt: Long,
+    val personCount: Int,
+    val documentCount: Int,
+    val satbara712Count: Int,
+    val khate8ACount: Int,
+    val photoCount: Int,
+    val passbookCount: Int,
+    val aadhaarCount: Int,
+    val mediaEntriesPresent: Int,
+    val sampleNames: List<String>,
+)
+
 class ZipBackupEngine(
     private val context: Context,
     private val mediaStorage: MediaStorageManager,
@@ -262,19 +275,12 @@ class ZipBackupEngine(
     }
 
     /**
-     * Restores a local backup ZIP safely into internal media storage and returns parsed Room entities.
+     * Quickly reads backup.json and counts media entries inside a backup ZIP without touching local files.
      */
-    suspend fun readBackupZip(
-        sourceUri: Uri,
-        clearMediaBeforeRestore: Boolean,
-    ): List<Pair<PersonEntity, List<PersonDocumentEntity>>> = withContext(Dispatchers.IO) {
-        if (clearMediaBeforeRestore) {
-            mediaStorage.clearAllMedia()
-        }
-
+    suspend fun inspectBackupZip(sourceUri: Uri): BackupArchivePreview = withContext(Dispatchers.IO) {
         var manifestJson: String? = null
-        val maxTotalUncompressedBytes = 250L * 1024L * 1024L
-        var totalBytesRead = 0L
+        var mediaCount = 0
+        val maxManifestBytes = 25 * 1024 * 1024
 
         context.contentResolver.openInputStream(sourceUri)?.use { rawIn ->
             ZipInputStream(BufferedInputStream(rawIn)).use { zipIn ->
@@ -284,28 +290,12 @@ class ZipBackupEngine(
                         val name = entry.name.replace('\\', '/').trimStart('/')
                         if (name == "backup.json") {
                             val bytes = zipIn.readBytes()
-                            totalBytesRead += bytes.size
-                            if (totalBytesRead > maxTotalUncompressedBytes) {
-                                throw IOException("Backup archive exceeds safety limit")
+                            if (bytes.size > maxManifestBytes) {
+                                throw IOException("Backup manifest exceeds safety limit")
                             }
                             manifestJson = bytes.toString(Charsets.UTF_8)
                         } else if (name.startsWith("media/")) {
-                            val relPath = name.removePrefix("media/")
-                            val targetFile = mediaStorage.allocateSafeTargetFile(relPath)
-                            if (targetFile != null) {
-                                FileOutputStream(targetFile).use { out ->
-                                    val buffer = ByteArray(8192)
-                                    var read = zipIn.read(buffer)
-                                    while (read != -1) {
-                                        totalBytesRead += read
-                                        if (totalBytesRead > maxTotalUncompressedBytes) {
-                                            throw IOException("Backup archive exceeds safety limit")
-                                        }
-                                        out.write(buffer, 0, read)
-                                        read = zipIn.read(buffer)
-                                    }
-                                }
-                            }
+                            mediaCount++
                         }
                     }
                     zipIn.closeEntry()
@@ -314,39 +304,150 @@ class ZipBackupEngine(
             }
         } ?: throw IOException("Unable to read backup file")
 
-        val rawManifest = manifestJson ?: throw IOException("Invalid backup archive: missing backup.json")
+        val rawManifest = manifestJson
+            ?: throw IOException("Not a valid RecordVault backup archive (missing backup.json)")
         val manifest = json.decodeFromString<BackupManifest>(rawManifest)
 
-        manifest.persons.map { bp ->
-            val person = PersonEntity(
-                uuid = bp.uuid,
-                name = bp.name,
-                phoneNumber = bp.phoneNumber,
-                district = bp.district,
-                taluka = bp.taluka,
-                village = bp.village,
-                bankAccountNumber = bp.bankAccountNumber,
-                aadhaarNumber = bp.aadhaarNumber,
-                photoPath = bp.photoPath,
-                passbookPath = bp.passbookPath,
-                aadhaarPath = bp.aadhaarPath,
-                createdAt = bp.createdAt,
-                updatedAt = bp.updatedAt,
-            )
-            val docs = bp.documents.map { bd ->
-                PersonDocumentEntity(
-                    personId = 0,
-                    uuid = bd.uuid,
-                    title = bd.title,
-                    filePath = bd.filePath,
-                    mimeType = bd.mimeType,
-                    fileSizeBytes = bd.fileSizeBytes,
-                    docCategory = bd.docCategory,
-                    referenceNumber = bd.referenceNumber,
-                    createdAt = bd.createdAt,
+        val allDocs = manifest.persons.flatMap { it.documents }
+        val count712 = allDocs.count {
+            it.docCategory == PersonDocumentEntity.CATEGORY_7_12 ||
+                it.title.contains("7/12", ignoreCase = true) ||
+                it.title.contains("satbara", ignoreCase = true)
+        }
+        val count8A = allDocs.count { doc ->
+            val is712 = doc.docCategory == PersonDocumentEntity.CATEGORY_7_12 ||
+                doc.title.contains("7/12", ignoreCase = true) ||
+                doc.title.contains("satbara", ignoreCase = true)
+            !is712 && (
+                doc.docCategory == PersonDocumentEntity.CATEGORY_8_A ||
+                    doc.title.contains("8a", ignoreCase = true) ||
+                    doc.title.contains("8-a", ignoreCase = true) ||
+                    doc.title.contains("khate", ignoreCase = true)
                 )
+        }
+
+        BackupArchivePreview(
+            exportedAt = manifest.exportedAt,
+            personCount = manifest.persons.size,
+            documentCount = allDocs.size,
+            satbara712Count = count712,
+            khate8ACount = count8A,
+            photoCount = manifest.persons.count { !it.photoPath.isNullOrBlank() },
+            passbookCount = manifest.persons.count { !it.passbookPath.isNullOrBlank() },
+            aadhaarCount = manifest.persons.count { !it.aadhaarPath.isNullOrBlank() },
+            mediaEntriesPresent = mediaCount,
+            sampleNames = manifest.persons.map { it.name }.filter { it.isNotBlank() }.take(5),
+        )
+    }
+
+    /**
+     * Restores a local backup ZIP safely into internal media storage and returns parsed Room entities.
+     */
+    suspend fun readBackupZip(
+        sourceUri: Uri,
+        clearMediaBeforeRestore: Boolean,
+    ): List<Pair<PersonEntity, List<PersonDocumentEntity>>> = withContext(Dispatchers.IO) {
+        val stagingDir = File(context.cacheDir, "restore_staging_${UUID.randomUUID()}").apply { mkdirs() }
+        val stagingCanonical = stagingDir.canonicalPath
+        var manifestJson: String? = null
+        val maxTotalUncompressedBytes = 250L * 1024L * 1024L
+        var totalBytesRead = 0L
+
+        try {
+            val extractedMedia = mutableListOf<Pair<String, File>>()
+
+            context.contentResolver.openInputStream(sourceUri)?.use { rawIn ->
+                ZipInputStream(BufferedInputStream(rawIn)).use { zipIn ->
+                    var entry = zipIn.nextEntry
+                    while (entry != null) {
+                        if (!entry.isDirectory) {
+                            val name = entry.name.replace('\\', '/').trimStart('/')
+                            if (name == "backup.json") {
+                                val bytes = zipIn.readBytes()
+                                totalBytesRead += bytes.size
+                                if (totalBytesRead > maxTotalUncompressedBytes) {
+                                    throw IOException("Backup archive exceeds safety limit")
+                                }
+                                manifestJson = bytes.toString(Charsets.UTF_8)
+                            } else if (name.startsWith("media/")) {
+                                val relPath = name.removePrefix("media/")
+                                val stagedFile = File(stagingDir, relPath)
+                                val stagedCanonical = runCatching { stagedFile.canonicalPath }.getOrNull()
+                                if (stagedCanonical != null && stagedCanonical.startsWith(stagingCanonical + File.separator)) {
+                                    stagedFile.parentFile?.mkdirs()
+                                    FileOutputStream(stagedFile).use { out ->
+                                        val buffer = ByteArray(8192)
+                                        var read = zipIn.read(buffer)
+                                        while (read != -1) {
+                                            totalBytesRead += read
+                                            if (totalBytesRead > maxTotalUncompressedBytes) {
+                                                throw IOException("Backup archive exceeds safety limit")
+                                            }
+                                            out.write(buffer, 0, read)
+                                            read = zipIn.read(buffer)
+                                        }
+                                    }
+                                    extractedMedia.add(relPath to stagedFile)
+                                }
+                            }
+                        }
+                        zipIn.closeEntry()
+                        entry = zipIn.nextEntry
+                    }
+                }
+            } ?: throw IOException("Unable to read backup file")
+
+            val rawManifest = manifestJson ?: throw IOException("Invalid backup archive: missing backup.json")
+            val manifest = json.decodeFromString<BackupManifest>(rawManifest)
+
+            // Only modify live vault storage AFTER backup.json has been validated and decoded
+            if (clearMediaBeforeRestore) {
+                mediaStorage.clearAllMedia()
             }
-            person to docs
+            extractedMedia.forEach { (relPath, stagedFile) ->
+                val targetFile = mediaStorage.allocateSafeTargetFile(relPath) ?: return@forEach
+                stagedFile.inputStream().use { input ->
+                    FileOutputStream(targetFile).use { output ->
+                        input.copyTo(output)
+                    }
+                }
+            }
+
+            manifest.persons.map { bp ->
+                val person = PersonEntity(
+                    uuid = bp.uuid,
+                    name = bp.name,
+                    phoneNumber = bp.phoneNumber,
+                    district = bp.district,
+                    taluka = bp.taluka,
+                    village = bp.village,
+                    bankAccountNumber = bp.bankAccountNumber,
+                    aadhaarNumber = bp.aadhaarNumber,
+                    photoPath = bp.photoPath,
+                    passbookPath = bp.passbookPath,
+                    aadhaarPath = bp.aadhaarPath,
+                    createdAt = bp.createdAt,
+                    updatedAt = bp.updatedAt,
+                )
+                val docs = bp.documents.map { bd ->
+                    val actualSize = mediaStorage.resolveSafeFile(bd.filePath)?.length()
+                        ?: bd.fileSizeBytes
+                    PersonDocumentEntity(
+                        personId = 0,
+                        uuid = bd.uuid,
+                        title = bd.title,
+                        filePath = bd.filePath,
+                        mimeType = bd.mimeType,
+                        fileSizeBytes = if (bd.fileSizeBytes > 0L) bd.fileSizeBytes else actualSize,
+                        docCategory = bd.docCategory,
+                        referenceNumber = bd.referenceNumber,
+                        createdAt = bd.createdAt,
+                    )
+                }
+                person to docs
+            }
+        } finally {
+            runCatching { stagingDir.deleteRecursively() }
         }
     }
 

@@ -44,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,9 +54,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.BuildConfig
+import com.example.domain.export.BackupArchivePreview
+import com.example.ui.components.BackupRestorePreviewDialog
 import com.example.ui.components.TextOnlyPeoplePdfDialog
 import com.example.ui.components.formatFileSize
 import com.example.ui.viewmodel.VaultViewModel
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -67,10 +71,12 @@ fun BackupScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val records by viewModel.allRecords.collectAsStateWithLifecycle()
     val mediaBytes by viewModel.totalMediaBytes.collectAsStateWithLifecycle()
 
     var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingRestorePreview by remember { mutableStateOf<BackupArchivePreview?>(null) }
     var showTextOnlyPdfDialog by remember { mutableStateOf(false) }
     var pendingTextOnlyIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var pendingTextOnlyIncludeRefs by remember { mutableStateOf(true) }
@@ -93,7 +99,15 @@ fun BackupScreen(
     val restoreBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        pendingRestoreUri = uri
+        if (uri != null) {
+            scope.launch {
+                val res = viewModel.inspectBackupArchive(uri)
+                res.onSuccess { preview ->
+                    pendingRestoreUri = uri
+                    pendingRestorePreview = preview
+                }
+            }
+        }
     }
 
     val masterPdfLauncher = rememberLauncherForActivityResult(
@@ -232,7 +246,11 @@ fun BackupScreen(
                         FilledTonalButton(
                             onClick = {
                                 restoreBackupLauncher.launch(
-                                    arrayOf("application/zip", "application/x-zip-compressed")
+                                    arrayOf(
+                                        "application/zip",
+                                        "application/x-zip-compressed",
+                                        "application/octet-stream",
+                                    )
                                 )
                             },
                             modifier = Modifier
@@ -317,39 +335,25 @@ fun BackupScreen(
         }
     }
 
-    pendingRestoreUri?.let { uri ->
-        AlertDialog(
-            onDismissRequest = { pendingRestoreUri = null },
-            title = { Text("Restore Mode") },
-            text = {
-                Text("Would you like to merge the backup with your existing records, or replace all current records?")
+    val restoreUri = pendingRestoreUri
+    val restorePreview = pendingRestorePreview
+    if (restoreUri != null && restorePreview != null) {
+        BackupRestorePreviewDialog(
+            preview = restorePreview,
+            existingRecordCount = records.size,
+            onDismiss = {
+                pendingRestoreUri = null
+                pendingRestorePreview = null
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.restoreLocalBackupZip(uri, replaceExisting = false)
-                        pendingRestoreUri = null
-                    },
-                    modifier = Modifier.testTag("restore_merge_button"),
-                ) {
-                    Text("Merge")
-                }
+            onRebuildReplace = {
+                viewModel.restoreLocalBackupZip(restoreUri, replaceExisting = true)
+                pendingRestoreUri = null
+                pendingRestorePreview = null
             },
-            dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { pendingRestoreUri = null }) {
-                        Text("Cancel")
-                    }
-                    TextButton(
-                        onClick = {
-                            viewModel.restoreLocalBackupZip(uri, replaceExisting = true)
-                            pendingRestoreUri = null
-                        },
-                        modifier = Modifier.testTag("restore_replace_button"),
-                    ) {
-                        Text("Replace All", color = MaterialTheme.colorScheme.error)
-                    }
-                }
+            onMerge = {
+                viewModel.restoreLocalBackupZip(restoreUri, replaceExisting = false)
+                pendingRestoreUri = null
+                pendingRestorePreview = null
             },
         )
     }

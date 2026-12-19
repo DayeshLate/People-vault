@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Tune
@@ -74,6 +75,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,14 +89,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.net.Uri
 import com.example.R
 import com.example.data.local.PersonWithDocuments
+import com.example.domain.export.BackupArchivePreview
+import com.example.ui.components.BackupRestorePreviewDialog
 import com.example.ui.components.PersonAvatar
 import com.example.ui.components.TextOnlyPeoplePdfDialog
 import com.example.ui.components.maskAadhaarNumber
 import com.example.ui.components.maskBankAccount
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.viewmodel.VaultViewModel
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -111,6 +117,7 @@ fun RecordsListScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val records by viewModel.filteredRecords.collectAsStateWithLifecycle()
     val allRecords by viewModel.allRecords.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
@@ -126,11 +133,27 @@ fun RecordsListScreen(
     var textOnlyInitialIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var pendingTextOnlyIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var pendingTextOnlyIncludeRefs by remember { mutableStateOf(true) }
+    var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingRestorePreview by remember { mutableStateOf<BackupArchivePreview?>(null) }
 
     val zipLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/zip")
     ) { uri ->
         uri?.let { viewModel.exportListSelectionAsZip(it) }
+    }
+
+    val restoreBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val res = viewModel.inspectBackupArchive(uri)
+                res.onSuccess { preview ->
+                    pendingRestoreUri = uri
+                    pendingRestorePreview = preview
+                }
+            }
+        }
     }
 
     val textOnlyPdfLauncher = rememberLauncherForActivityResult(
@@ -399,6 +422,15 @@ fun RecordsListScreen(
                     EmptyRecordsView(
                         isSearching = searchQuery.isNotBlank() || selectedDistrict != null || selectedTaluka != null,
                         onAddPerson = onAddPerson,
+                        onRestoreBackup = {
+                            restoreBackupLauncher.launch(
+                                arrayOf(
+                                    "application/zip",
+                                    "application/x-zip-compressed",
+                                    "application/octet-stream",
+                                )
+                            )
+                        },
                         onClearFilters = {
                             viewModel.updateSearchQuery("")
                             viewModel.selectDistrictFilter(null)
@@ -489,6 +521,29 @@ fun RecordsListScreen(
             onSharePdf = { ids, includeRefs ->
                 showTextOnlyPdfDialog = false
                 viewModel.shareTextOnlyPeoplePdf(context, ids, includeRefs)
+            },
+        )
+    }
+
+    val restoreUri = pendingRestoreUri
+    val restorePreview = pendingRestorePreview
+    if (restoreUri != null && restorePreview != null) {
+        BackupRestorePreviewDialog(
+            preview = restorePreview,
+            existingRecordCount = allRecords.size,
+            onDismiss = {
+                pendingRestoreUri = null
+                pendingRestorePreview = null
+            },
+            onRebuildReplace = {
+                viewModel.restoreLocalBackupZip(restoreUri, replaceExisting = true)
+                pendingRestoreUri = null
+                pendingRestorePreview = null
+            },
+            onMerge = {
+                viewModel.restoreLocalBackupZip(restoreUri, replaceExisting = false)
+                pendingRestoreUri = null
+                pendingRestorePreview = null
             },
         )
     }
@@ -742,6 +797,7 @@ private fun PersonRecordCard(
 private fun EmptyRecordsView(
     isSearching: Boolean,
     onAddPerson: () -> Unit,
+    onRestoreBackup: () -> Unit,
     onClearFilters: () -> Unit,
 ) {
     Column(
@@ -775,6 +831,15 @@ private fun EmptyRecordsView(
                 Icon(Icons.Default.Add, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text("Add First Person")
+            }
+            Spacer(Modifier.height(10.dp))
+            FilledTonalButton(
+                onClick = onRestoreBackup,
+                modifier = Modifier.testTag("empty_restore_backup_button"),
+            ) {
+                Icon(Icons.Default.Restore, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Restore Backup (.zip)")
             }
         } else {
             Icon(
