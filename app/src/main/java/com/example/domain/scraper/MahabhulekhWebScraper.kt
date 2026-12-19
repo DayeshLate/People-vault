@@ -317,22 +317,128 @@ object MahabhulekhWebScraper {
                     } catch (e) {}
                 }
 
+                function cleanOwnLabelText(el) {
+                    if (!el) return '';
+                    var tag = (el.tagName || '').toUpperCase();
+                    if (tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SCRIPT' || tag === 'STYLE') return '';
+                    if (el.querySelector && el.querySelector('select, input, textarea')) return '';
+                    return (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+                }
+
                 function findFieldLabelText(docRef, el) {
                     var txt = '';
                     if (el.id) {
                         var lbl = docRef.querySelector('label[for="' + el.id.replace(/"/g, '') + '"]');
                         if (lbl) txt += ' ' + (lbl.textContent || '');
                     }
-                    if (el.previousElementSibling) {
-                        txt += ' ' + (el.previousElementSibling.textContent || '').slice(0, 80);
+                    if (el.getAttribute && el.getAttribute('aria-label')) {
+                        txt += ' ' + el.getAttribute('aria-label');
                     }
-                    if (el.parentElement) {
-                        txt += ' ' + (el.parentElement.textContent || '').slice(0, 120);
-                        if (el.parentElement.previousElementSibling) {
-                            txt += ' ' + (el.parentElement.previousElementSibling.textContent || '').slice(0, 80);
+                    txt += ' ' + cleanOwnLabelText(el.previousElementSibling);
+                    var parent = el.parentElement;
+                    if (parent) {
+                        // Only check parent text if it does NOT wrap multiple inputs/selects (avoids bleeding District/Taluka/Village labels together)
+                        var controlsInParent = parent.querySelectorAll ? parent.querySelectorAll('select, input:not([type="hidden"])').length : 99;
+                        if (controlsInParent <= 1) {
+                            var ownNodes = '';
+                            for (var c = 0; c < parent.childNodes.length; c++) {
+                                var node = parent.childNodes[c];
+                                if (node.nodeType === 3) {
+                                    ownNodes += ' ' + (node.textContent || '');
+                                } else if (node !== el) {
+                                    ownNodes += ' ' + cleanOwnLabelText(node);
+                                }
+                            }
+                            txt += ' ' + ownNodes.slice(0, 80);
+                            // Handles table layouts like <td>जिल्हा निवडा</td><td><select/></td>
+                            txt += ' ' + cleanOwnLabelText(parent.previousElementSibling);
                         }
                     }
-                    return txt.toLowerCase();
+                    return txt.replace(/\s+/g, ' ').toLowerCase().trim();
+                }
+
+                function getOptionTexts(sel, limit) {
+                    var arr = [];
+                    var max = Math.min(sel.options.length, limit);
+                    for (var i = 0; i < max; i++) {
+                        arr.push((sel.options[i].text || '').toLowerCase().trim());
+                    }
+                    return arr.join(' | ');
+                }
+
+                function classifySelectRole(docRef, sel) {
+                    var idName = ((sel.id || '') + ' ' + (sel.name || '')).toLowerCase();
+                    var label = findFieldLabelText(docRef, sel);
+                    var placeholder = (sel.options && sel.options.length > 0 ? (sel.options[0].text || '') : '').toLowerCase().trim();
+                    var strictMeta = idName + ' ' + label + ' ' + placeholder;
+
+                    // Ignore survey/gat/khata/year/crop dropdowns
+                    if (idName.indexOf('survey') !== -1 || idName.indexOf('gat') !== -1 || idName.indexOf('khata') !== -1 || idName.indexOf('sno') !== -1 || idName.indexOf('year') !== -1) {
+                        return 'other';
+                    }
+
+                    // 1. Explicit ID / name checks (most reliable on Mahabhulekh & Digital Satbara ASP.NET pages)
+                    // Avoid bare substrings like 'tal' which match words such as 'digital', 'portal', or 'total'.
+                    if (/(ddlvil|vilid|vilname|vil_id|vil_name|village|vcode|ccode|gaon|gav\b)/.test(idName)) {
+                        return 'village';
+                    }
+                    if (/(ddltal|talid|talname|tal_id|tal_name|taluka|tehsil|tahasil|tcode|txttal)/.test(idName)) {
+                        return 'taluka';
+                    }
+                    if (/(ddldist|distid|distname|dist_id|dist_name|district|jilha|dcode|txtdist)/.test(idName)) {
+                        return 'district';
+                    }
+                    if (/(ddldiv|divid|divname|div_id|div_name|division|vibhag)/.test(idName)) {
+                        return 'division';
+                    }
+
+                    // 2. Explicit label / first-option placeholder checks (check exact selection prompts first)
+                    if (strictMeta.indexOf('गाव निवडा') !== -1 || strictMeta.indexOf('select village') !== -1 || strictMeta.indexOf('village') !== -1 || strictMeta.indexOf('गाव') !== -1 || strictMeta.indexOf('गांव') !== -1) {
+                        return 'village';
+                    }
+                    if (strictMeta.indexOf('तालुका निवडा') !== -1 || strictMeta.indexOf('select taluka') !== -1 || strictMeta.indexOf('taluka') !== -1 || strictMeta.indexOf('tehsil') !== -1 || strictMeta.indexOf('तालुका') !== -1) {
+                        return 'taluka';
+                    }
+                    if (strictMeta.indexOf('जिल्हा निवडा') !== -1 || strictMeta.indexOf('select district') !== -1 || strictMeta.indexOf('district') !== -1 || strictMeta.indexOf('जिल्हा') !== -1) {
+                        return 'district';
+                    }
+                    if (strictMeta.indexOf('विभाग निवडा') !== -1 || strictMeta.indexOf('select division') !== -1 || strictMeta.indexOf('division') !== -1 || strictMeta.indexOf('विभाग') !== -1) {
+                        return 'division';
+                    }
+
+                    // 3. Disambiguated multi-option content signature (prevents Thane taluka inside Thane district from matching District!)
+                    var optsDump = getOptionTexts(sel, 20);
+                    var hasKonkan = optsDump.indexOf('कोकण') !== -1 || optsDump.indexOf('konkan') !== -1;
+                    var hasOtherDiv = optsDump.indexOf('पुणे') !== -1 || optsDump.indexOf('pune') !== -1 || optsDump.indexOf('नाशिक') !== -1 || optsDump.indexOf('nashik') !== -1 || optsDump.indexOf('नागपूर') !== -1 || optsDump.indexOf('nagpur') !== -1 || optsDump.indexOf('अमरावती') !== -1;
+                    if (hasKonkan && hasOtherDiv) {
+                        return 'division';
+                    }
+
+                    var hasThane = optsDump.indexOf('ठाणे') !== -1 || optsDump.indexOf('thane') !== -1;
+                    var hasOtherDist = optsDump.indexOf('पालघर') !== -1 || optsDump.indexOf('palghar') !== -1 || optsDump.indexOf('रायगड') !== -1 || optsDump.indexOf('raigad') !== -1 || optsDump.indexOf('रत्नागिरी') !== -1 || optsDump.indexOf('सिंधुदुर्ग') !== -1;
+                    if (hasThane && hasOtherDist) {
+                        return 'district';
+                    }
+
+                    var talukaPeerGroups = [
+                        ['मुरबाड', 'murbad'],
+                        ['भिवंडी', 'bhiwandi'],
+                        ['शहापूर', 'shahapur'],
+                        ['कल्याण', 'kalyan'],
+                        ['अंबरनाथ', 'ambernath'],
+                        ['उल्हासनगर', 'ulhasnagar']
+                    ];
+                    var matchedTalukaPeers = 0;
+                    for (var tg = 0; tg < talukaPeerGroups.length; tg++) {
+                        if (optsDump.indexOf(talukaPeerGroups[tg][0]) !== -1 || optsDump.indexOf(talukaPeerGroups[tg][1]) !== -1) {
+                            matchedTalukaPeers++;
+                        }
+                    }
+                    if (matchedTalukaPeers >= 2) {
+                        return 'taluka';
+                    }
+
+                    return 'unknown';
                 }
 
                 function selectInDropdown(selectEl, targetText) {
@@ -365,71 +471,93 @@ object MahabhulekhWebScraper {
                     for (var d = 0; d < docs.length; d++) {
                         var doc = docs[d];
                         var selects = Array.prototype.slice.call(doc.querySelectorAll('select'));
-                        var talukaSelectIdx = -1;
+
+                        var divSel = null;
+                        var distSel = null;
+                        var talSel = null;
+                        var vilSel = null;
+                        var distIdx = -1;
+                        var talIdx = -1;
 
                         for (var s = 0; s < selects.length; s++) {
                             var sel = selects[s];
-                            var idName = ((sel.id || '') + ' ' + (sel.name || '')).toLowerCase();
-                            var selLabel = findFieldLabelText(doc, sel);
-                            var metaAll = idName + ' ' + selLabel;
-                            var optTextDump = Array.prototype.slice.call(sel.options).slice(0, 8).map(function(o) { return o.text; }).join(' ');
-
-                            // Division dropdown (landing page)
-                            if (metaAll.indexOf('div') !== -1 || metaAll.indexOf('vibhag') !== -1 || metaAll.indexOf('विभाग') !== -1 || optTextDump.indexOf('कोकण') !== -1 || optTextDump.indexOf('Konkan') !== -1) {
-                                var divRes = selectInDropdown(sel, 'konkan');
-                                if (divRes.matched) {
-                                    didDivision = true;
-                                    if (statusParts.indexOf('Division: ' + divRes.label) === -1) statusParts.push('Division: ' + divRes.label);
-                                    var goBtn = doc.querySelector('input[type="submit"][value*="Go"], button[id*="Go"], input[id*="Go"], button[type="submit"]');
-                                    if (goBtn && sel.options.length > 1) {
-                                        setTimeout(function() { try { goBtn.click(); } catch (e) {} }, 350);
-                                        return;
-                                    }
-                                }
-                                continue;
+                            var role = classifySelectRole(doc, sel);
+                            if (role === 'division' && !divSel) {
+                                divSel = sel;
+                            } else if (role === 'district' && !distSel) {
+                                distSel = sel;
+                                distIdx = s;
+                            } else if (role === 'taluka' && !talSel) {
+                                talSel = sel;
+                                talIdx = s;
+                            } else if (role === 'village' && !vilSel) {
+                                vilSel = sel;
                             }
+                        }
 
-                            // District dropdown
-                            if (metaAll.indexOf('dist') !== -1 || metaAll.indexOf('jilha') !== -1 || metaAll.indexOf('जिल्हा') !== -1 || optTextDump.indexOf('ठाणे') !== -1 || optTextDump.indexOf('Thane') !== -1) {
-                                var distRes = selectInDropdown(sel, districtInput || 'Thane');
-                                if (distRes.matched) {
-                                    didDistrict = true;
-                                    if (distRes.changed) pendingPostback = true;
-                                    if (statusParts.indexOf('District: ' + distRes.label) === -1) statusParts.push('District: ' + distRes.label);
-                                }
-                                continue;
+                        // Positional fallbacks only if explicit role wasn't found and adjacent select is unknown
+                        if (distSel && !talSel && distIdx + 1 < selects.length) {
+                            var nextAfterDist = selects[distIdx + 1];
+                            if (classifySelectRole(doc, nextAfterDist) === 'unknown') {
+                                talSel = nextAfterDist;
+                                talIdx = distIdx + 1;
                             }
-
-                            // Taluka dropdown
-                            if (talukaInput && (metaAll.indexOf('tal') !== -1 || metaAll.indexOf('tahasil') !== -1 || metaAll.indexOf('तालुका') !== -1 || optTextDump.indexOf('मुरबाड') !== -1 || optTextDump.indexOf('Murbad') !== -1)) {
-                                talukaSelectIdx = s;
-                                var talRes = selectInDropdown(sel, talukaInput);
-                                if (talRes.matched) {
-                                    didTaluka = true;
-                                    if (talRes.changed) pendingPostback = true;
-                                    if (statusParts.indexOf('Taluka: ' + talRes.label) === -1) statusParts.push('Taluka: ' + talRes.label);
-                                }
-                                continue;
+                        }
+                        if (talSel && !vilSel && talIdx + 1 < selects.length) {
+                            var nextAfterTal = selects[talIdx + 1];
+                            if (classifySelectRole(doc, nextAfterTal) === 'unknown' && nextAfterTal.options.length > 1) {
+                                vilSel = nextAfterTal;
                             }
+                        }
 
-                            // Village dropdown (wait for Taluka postback if needed, match ID/label/placeholder/next-after-Taluka)
-                            var looksLikeVillage = metaAll.indexOf('vil') !== -1 ||
-                                metaAll.indexOf('gav') !== -1 ||
-                                metaAll.indexOf('gaon') !== -1 ||
-                                metaAll.indexOf('ccode') !== -1 ||
-                                metaAll.indexOf('vcode') !== -1 ||
-                                metaAll.indexOf('गाव') !== -1 ||
-                                metaAll.indexOf('गांव') !== -1 ||
-                                optTextDump.indexOf('गाव निवडा') !== -1 ||
-                                optTextDump.indexOf('Select Village') !== -1 ||
-                                (talukaSelectIdx >= 0 && s === talukaSelectIdx + 1 && sel.options.length > 2) ||
-                                (selects.length >= 3 && s === selects.length - 1 && sel.options.length > 2);
-                            if (villageInput && looksLikeVillage) {
-                                var vilRes = selectInDropdown(sel, villageInput);
-                                if (vilRes.matched) {
-                                    didVillage = true;
-                                    if (statusParts.indexOf('Village: ' + vilRes.label) === -1) statusParts.push('Village: ' + vilRes.label);
+                        // 1. Division dropdown (landing page)
+                        if (divSel) {
+                            var divRes = selectInDropdown(divSel, 'konkan');
+                            if (divRes.matched) {
+                                didDivision = true;
+                                if (statusParts.indexOf('Division: ' + divRes.label) === -1) statusParts.push('Division: ' + divRes.label);
+                                var goBtn = doc.querySelector('input[type="submit"][value*="Go"], button[id*="Go"], input[id*="Go"], button[type="submit"]');
+                                if (goBtn && divSel.options.length > 1 && !distSel) {
+                                    setTimeout(function() { try { goBtn.click(); } catch (e) {} }, 350);
+                                    return;
                                 }
+                            }
+                        }
+
+                        // 2. District dropdown
+                        var districtJustChanged = false;
+                        if (distSel) {
+                            var distRes = selectInDropdown(distSel, districtInput || 'Thane');
+                            if (distRes.matched) {
+                                didDistrict = true;
+                                if (distRes.changed) {
+                                    pendingPostback = true;
+                                    districtJustChanged = true;
+                                }
+                                if (statusParts.indexOf('District: ' + distRes.label) === -1) statusParts.push('District: ' + distRes.label);
+                            }
+                        }
+
+                        // 3. Taluka dropdown (wait for District postback before selecting Taluka)
+                        var talukaJustChanged = false;
+                        if (talSel && talukaInput && !districtJustChanged) {
+                            var talRes = selectInDropdown(talSel, talukaInput);
+                            if (talRes.matched) {
+                                didTaluka = true;
+                                if (talRes.changed) {
+                                    pendingPostback = true;
+                                    talukaJustChanged = true;
+                                }
+                                if (statusParts.indexOf('Taluka: ' + talRes.label) === -1) statusParts.push('Taluka: ' + talRes.label);
+                            }
+                        }
+
+                        // 4. Village dropdown (wait for Taluka postback before selecting Village)
+                        if (vilSel && villageInput && !districtJustChanged && !talukaJustChanged) {
+                            var vilRes = selectInDropdown(vilSel, villageInput);
+                            if (vilRes.matched) {
+                                didVillage = true;
+                                if (statusParts.indexOf('Village: ' + vilRes.label) === -1) statusParts.push('Village: ' + vilRes.label);
                             }
                         }
 
@@ -604,19 +732,23 @@ object MahabhulekhWebScraper {
                             var docsList = allDocs();
                             for (var di = 0; di < docsList.length; di++) {
                                 var dRef = docsList[di];
-                                // Auto-fill newly loaded village dropdown if still on placeholder
-                                if (cfg.village) {
-                                    var sels = dRef.querySelectorAll('select');
-                                    for (var si = 0; si < sels.length; si++) {
-                                        var sEl = sels[si];
-                                        var sMeta = ((sEl.id || '') + ' ' + (sEl.name || '') + ' ' + findFieldLabelText(dRef, sEl)).toLowerCase();
-                                        var curTxt = sEl.options[sEl.selectedIndex] ? (sEl.options[sEl.selectedIndex].text || '').toLowerCase() : '';
-                                        var isUnselected = !curTxt || curTxt.indexOf('निवडा') !== -1 || curTxt.indexOf('select') !== -1;
-                                        if (isUnselected && (sMeta.indexOf('vil') !== -1 || sMeta.indexOf('gav') !== -1 || sMeta.indexOf('gaon') !== -1 || sMeta.indexOf('गाव') !== -1 || sMeta.indexOf('गांव') !== -1)) {
-                                            var vRes = selectInDropdown(sEl, cfg.village);
-                                            if (vRes.matched && window.MahabhulekhBridge) {
-                                                window.MahabhulekhBridge.reportAutoFillStatus('Village selected: ' + vRes.label);
-                                            }
+                                // Auto-fill newly loaded Taluka / Village dropdowns if still on placeholder
+                                var sels = dRef.querySelectorAll('select');
+                                for (var si = 0; si < sels.length; si++) {
+                                    var sEl = sels[si];
+                                    var curTxt = sEl.options[sEl.selectedIndex] ? (sEl.options[sEl.selectedIndex].text || '').toLowerCase() : '';
+                                    var isUnselected = !curTxt || curTxt.indexOf('निवडा') !== -1 || curTxt.indexOf('select') !== -1 || curTxt === '---' || curTxt === '--';
+                                    if (!isUnselected) continue;
+                                    var sRole = classifySelectRole(dRef, sEl);
+                                    if (sRole === 'taluka' && cfg.taluka) {
+                                        var tRes = selectInDropdown(sEl, cfg.taluka);
+                                        if (tRes.matched && window.MahabhulekhBridge) {
+                                            window.MahabhulekhBridge.reportAutoFillStatus('Taluka selected: ' + tRes.label);
+                                        }
+                                    } else if (sRole === 'village' && cfg.village) {
+                                        var vRes = selectInDropdown(sEl, cfg.village);
+                                        if (vRes.matched && window.MahabhulekhBridge) {
+                                            window.MahabhulekhBridge.reportAutoFillStatus('Village selected: ' + vRes.label);
                                         }
                                     }
                                 }
