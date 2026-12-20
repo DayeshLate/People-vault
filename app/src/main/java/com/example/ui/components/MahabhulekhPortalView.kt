@@ -65,11 +65,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.example.R
 import com.example.data.local.PersonDocumentEntity
 import com.example.data.local.PersonWithDocuments
 import com.example.domain.scraper.MahabhulekhJsBridge
@@ -90,6 +93,7 @@ fun MahabhulekhPortalView(
     onSavedExtract: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val currentRecord by rememberUpdatedState(record)
 
@@ -99,7 +103,9 @@ fun MahabhulekhPortalView(
     var currentUrl by remember(initialPortal) { mutableStateOf(initialPortal.homeUrl) }
     var canGoBack by remember { mutableStateOf(false) }
     var canGoForward by remember { mutableStateOf(false) }
-    var statusBanner by remember { mutableStateOf("Loading ${initialPortal.title}...") }
+    var statusBanner by remember {
+        mutableStateOf(context.getString(R.string.portal_loading, initialPortal.title))
+    }
     var scrapeInspection by remember { mutableStateOf(ScrapeInspectionResult()) }
     val autoFillOnLoad by remember { mutableStateOf(true) }
     var isCapturing by remember { mutableStateOf(false) }
@@ -158,7 +164,7 @@ fun MahabhulekhPortalView(
                             }
                         },
                     )
-                    statusBanner = "Saved PDF extract"
+                    statusBanner = context.getString(R.string.portal_saved_pdf)
                 }
             },
             onCaptureReadyCallback = { payload ->
@@ -169,7 +175,7 @@ fun MahabhulekhPortalView(
                             detectedCategory = payload.detectedCategory,
                             referenceNumber = payload.referenceNumber.ifBlank { scrapeInspection.referenceNumber },
                         )
-                        statusBanner = "Saving original PDF..."
+                        statusBanner = context.getString(R.string.portal_saving_pdf)
                         return@launch
                     }
 
@@ -210,7 +216,7 @@ fun MahabhulekhPortalView(
                                 onSaved = { latestOnSavedExtract() },
                             )
                         } else {
-                            statusBanner = "Could not capture extract — try reloading"
+                            statusBanner = context.getString(R.string.portal_capture_error)
                         }
                     }, 340L)
                 }
@@ -242,7 +248,7 @@ fun MahabhulekhPortalView(
                     onSaved = { latestOnSavedExtract() },
                 )
             } else {
-                statusBanner = "Page still loading — try again"
+                statusBanner = context.getString(R.string.portal_still_loading)
             }
         } else {
             isCapturing = false
@@ -269,16 +275,29 @@ fun MahabhulekhPortalView(
         val targetUrl = activePortal.homeUrl
         if (currentUrl != targetUrl && web.url != targetUrl) {
             currentUrl = targetUrl
-            statusBanner = "Loading ${activePortal.title}..."
+            statusBanner = context.getString(R.string.portal_loading, activePortal.title)
             web.loadUrl(targetUrl)
         }
     }
 
-    LaunchedEffect(webViewRef, targetCategory) {
+    LaunchedEffect(
+        webViewRef,
+        targetCategory,
+        currentRecord.person.id,
+        currentRecord.person.district,
+        currentRecord.person.taluka,
+        currentRecord.person.village,
+        currentRecord.person.name,
+        currentRecord.person.phoneNumber,
+    ) {
         val web = webViewRef ?: return@LaunchedEffect
         if (latestAutoFill) {
             web.evaluateJavascript(
-                MahabhulekhWebScraper.buildAutoFillScript(currentRecord.person, targetCategory),
+                MahabhulekhWebScraper.buildAutoFillScript(
+                    person = currentRecord.person,
+                    targetCategory = targetCategory,
+                    resetState = true,
+                ),
                 null,
             )
         }
@@ -314,12 +333,19 @@ fun MahabhulekhPortalView(
                             rendererFailedState = false
                             activePortal = PortalTarget.MAHABHULEKH
                             currentUrl = PortalTarget.MAHABHULEKH.homeUrl
-                            webViewRef?.loadUrl(PortalTarget.MAHABHULEKH.homeUrl)
+                            statusBanner = context.getString(R.string.portal_loading_mahabhulekh)
+                            webViewRef?.apply {
+                                evaluateJavascript(
+                                    MahabhulekhWebScraper.buildAutoFillScript(currentRecord.person, latestCategory, resetState = true),
+                                    null,
+                                )
+                                loadUrl(PortalTarget.MAHABHULEKH.homeUrl)
+                            }
                         },
                         leadingIcon = {
                             Icon(Icons.Default.Language, contentDescription = null, modifier = Modifier.size(16.dp))
                         },
-                        label = { Text("Mahabhulekh") },
+                        label = { Text(stringResource(R.string.land_portal_mahabhulekh)) },
                         modifier = Modifier.testTag("portal_tab_mahabhulekh"),
                     )
                     FilterChip(
@@ -328,12 +354,19 @@ fun MahabhulekhPortalView(
                             rendererFailedState = false
                             activePortal = PortalTarget.DIGITAL_SATBARA
                             currentUrl = PortalTarget.DIGITAL_SATBARA.homeUrl
-                            webViewRef?.loadUrl(PortalTarget.DIGITAL_SATBARA.homeUrl)
+                            statusBanner = context.getString(R.string.portal_loading_digital_satbara)
+                            webViewRef?.apply {
+                                evaluateJavascript(
+                                    MahabhulekhWebScraper.buildAutoFillScript(currentRecord.person, latestCategory, resetState = true),
+                                    null,
+                                )
+                                loadUrl(PortalTarget.DIGITAL_SATBARA.homeUrl)
+                            }
                         },
                         leadingIcon = {
                             Icon(Icons.Default.TravelExplore, contentDescription = null, modifier = Modifier.size(16.dp))
                         },
-                        label = { Text("Digital Satbara") },
+                        label = { Text(stringResource(R.string.land_portal_digital_satbara)) },
                         modifier = Modifier.testTag("portal_tab_digital_satbara"),
                     )
                     FilterChip(
@@ -341,11 +374,11 @@ fun MahabhulekhPortalView(
                         onClick = {
                             targetCategory = PersonDocumentEntity.CATEGORY_7_12
                             webViewRef?.evaluateJavascript(
-                                MahabhulekhWebScraper.buildAutoFillScript(currentRecord.person, PersonDocumentEntity.CATEGORY_7_12),
+                                MahabhulekhWebScraper.buildAutoFillScript(currentRecord.person, PersonDocumentEntity.CATEGORY_7_12, resetState = true),
                                 null,
                             )
                         },
-                        label = { Text("7/12") },
+                        label = { Text(stringResource(R.string.common_712)) },
                         modifier = Modifier.testTag("scraper_mode_712"),
                     )
                     FilterChip(
@@ -353,11 +386,11 @@ fun MahabhulekhPortalView(
                         onClick = {
                             targetCategory = PersonDocumentEntity.CATEGORY_8_A
                             webViewRef?.evaluateJavascript(
-                                MahabhulekhWebScraper.buildAutoFillScript(currentRecord.person, PersonDocumentEntity.CATEGORY_8_A),
+                                MahabhulekhWebScraper.buildAutoFillScript(currentRecord.person, PersonDocumentEntity.CATEGORY_8_A, resetState = true),
                                 null,
                             )
                         },
-                        label = { Text("8A") },
+                        label = { Text(stringResource(R.string.common_8a)) },
                         modifier = Modifier.testTag("scraper_mode_8a"),
                     )
                 }
@@ -373,7 +406,7 @@ fun MahabhulekhPortalView(
                             val web = webViewRef ?: return@Button
                             if (isCapturing) return@Button
                             isCapturing = true
-                            statusBanner = "Preparing full extract..."
+                            statusBanner = context.getString(R.string.portal_preparing_extract)
                             web.evaluateJavascript(
                                 MahabhulekhWebScraper.buildPrepareExtractForCaptureScript(targetCategory),
                                 null,
@@ -386,20 +419,24 @@ fun MahabhulekhPortalView(
                     ) {
                         Icon(Icons.Default.DownloadDone, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(if (isCapturing) "Saving..." else "Scrape & Save", maxLines = 1)
+                        Text(
+                            if (isCapturing) stringResource(R.string.portal_saving)
+                            else stringResource(R.string.portal_scrape_and_save),
+                            maxLines = 1,
+                        )
                     }
 
                     IconButton(
                         onClick = { webViewRef?.goBack() },
                         enabled = canGoBack && !rendererFailedState,
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Portal Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.portal_back_cd))
                     }
                     IconButton(
                         onClick = { webViewRef?.goForward() },
                         enabled = canGoForward && !rendererFailedState,
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Portal Forward")
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = stringResource(R.string.portal_forward_cd))
                     }
                     IconButton(
                         onClick = {
@@ -409,15 +446,23 @@ fun MahabhulekhPortalView(
                                 webViewInstanceKey++
                             } else if (activePortal == PortalTarget.MAHABHULEKH) {
                                 currentUrl = PortalTarget.MAHABHULEKH.konkanUrl
-                                webViewRef?.loadUrl(PortalTarget.MAHABHULEKH.konkanUrl)
+                                statusBanner = context.getString(R.string.portal_loading_mahabhulekh)
+                                webViewRef?.apply {
+                                    evaluateJavascript(
+                                        MahabhulekhWebScraper.buildAutoFillScript(currentRecord.person, latestCategory, resetState = true),
+                                        null,
+                                    )
+                                    loadUrl(PortalTarget.MAHABHULEKH.konkanUrl)
+                                }
                             } else {
+                                statusBanner = context.getString(R.string.portal_reloading)
                                 webViewRef?.reload()
                             }
                         },
                     ) {
                         Icon(
                             if (activePortal == PortalTarget.MAHABHULEKH && !rendererFailedState) Icons.Default.Home else Icons.Default.Refresh,
-                            contentDescription = "Konkan Home / Reload",
+                            contentDescription = stringResource(R.string.portal_home_reload_cd),
                         )
                     }
                 }
@@ -535,7 +580,7 @@ fun MahabhulekhPortalView(
                                 modifier = Modifier.size(40.dp),
                             )
                             Text(
-                                text = "Portal reset",
+                                text = stringResource(R.string.portal_reset),
                                 style = MaterialTheme.typography.titleMedium,
                             )
                             Button(
@@ -548,7 +593,7 @@ fun MahabhulekhPortalView(
                             ) {
                                 Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Reload Portal")
+                                Text(stringResource(R.string.portal_reload))
                             }
                         }
                     }
@@ -621,7 +666,7 @@ fun MahabhulekhPortalView(
                                     ): Boolean {
                                         val uri = request?.url
                                         if (!MahabhulekhWebScraper.isAllowedPortalUri(uri)) {
-                                            statusBanner = "Blocked navigation outside official Maharashtra portal"
+                                            statusBanner = context.getString(R.string.portal_blocked_nav)
                                             return true
                                         }
                                         return false
@@ -632,9 +677,41 @@ fun MahabhulekhPortalView(
                                         val web = view ?: return
                                         if (latestAutoFill) {
                                             web.evaluateJavascript(
-                                                MahabhulekhWebScraper.buildAutoFillScript(currentRecord.person, latestCategory),
+                                                MahabhulekhWebScraper.buildAutoFillScript(
+                                                    person = currentRecord.person,
+                                                    targetCategory = latestCategory,
+                                                    resetState = true,
+                                                ),
                                                 null,
                                             )
+                                        }
+                                    }
+
+                                    override fun doUpdateVisitedHistory(
+                                        view: WebView?,
+                                        url: String?,
+                                        isReload: Boolean,
+                                    ) {
+                                        super.doUpdateVisitedHistory(view, url, isReload)
+                                        val web = view ?: return
+                                        if (!url.isNullOrBlank() && (isReload || url != currentUrl)) {
+                                            currentUrl = url
+                                            canGoBack = web.canGoBack()
+                                            canGoForward = web.canGoForward()
+                                            if (latestAutoFill) {
+                                                web.postDelayed({
+                                                    if (latestAutoFill) {
+                                                        web.evaluateJavascript(
+                                                            MahabhulekhWebScraper.buildAutoFillScript(
+                                                                person = currentRecord.person,
+                                                                targetCategory = latestCategory,
+                                                                resetState = true,
+                                                            ),
+                                                            null,
+                                                        )
+                                                    }
+                                                }, 450L)
+                                            }
                                         }
                                     }
 
@@ -648,14 +725,22 @@ fun MahabhulekhPortalView(
                                         web.evaluateJavascript(MahabhulekhWebScraper.buildBlobCaptureHookScript(), null)
                                         if (latestAutoFill) {
                                             web.evaluateJavascript(
-                                                MahabhulekhWebScraper.buildAutoFillScript(currentRecord.person, latestCategory),
+                                                MahabhulekhWebScraper.buildAutoFillScript(
+                                                    person = currentRecord.person,
+                                                    targetCategory = latestCategory,
+                                                    resetState = true,
+                                                ),
                                                 null,
                                             )
                                             // Second pass shortly after for client-side/redirected portals
                                             web.postDelayed({
                                                 if (latestAutoFill) {
                                                     web.evaluateJavascript(
-                                                        MahabhulekhWebScraper.buildAutoFillScript(currentRecord.person, latestCategory),
+                                                        MahabhulekhWebScraper.buildAutoFillScript(
+                                                            person = currentRecord.person,
+                                                            targetCategory = latestCategory,
+                                                            resetState = false,
+                                                        ),
                                                         null,
                                                     )
                                                 }
@@ -673,9 +758,9 @@ fun MahabhulekhPortalView(
                                         if (request?.isForMainFrame == true) {
                                             val desc = error?.description?.toString().orEmpty()
                                             statusBanner = if (desc.isNotBlank()) {
-                                                "Portal load error: $desc"
+                                                context.getString(R.string.portal_load_error, desc)
                                             } else {
-                                                "Unable to reach ${activePortal.title} — check connection and reload"
+                                                context.getString(R.string.portal_unreachable, activePortal.title)
                                             }
                                         }
                                     }
@@ -696,11 +781,11 @@ fun MahabhulekhPortalView(
                                             rendererCrashCount = nextCrashes
                                             if (nextCrashes <= 2) {
                                                 useSoftwareLayer = true
-                                                statusBanner = "Recovering portal renderer..."
+                                                statusBanner = context.getString(R.string.portal_recovering)
                                                 webViewInstanceKey++
                                             } else {
                                                 rendererFailedState = true
-                                                statusBanner = "Portal renderer stopped — tap Reload Portal"
+                                                statusBanner = context.getString(R.string.portal_renderer_stopped)
                                             }
                                         }
                                         return true
@@ -740,7 +825,7 @@ fun MahabhulekhPortalView(
                                             referenceNumber = latestInspection.referenceNumber,
                                         )
                                     } else {
-                                        statusBanner = "Blocked download from unverified external host"
+                                        statusBanner = context.getString(R.string.portal_blocked_download)
                                     }
                                 }
 

@@ -40,11 +40,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.R
 import com.example.data.local.PersonWithDocuments
 import com.example.ui.theme.MonoFontFamily
 
@@ -110,7 +112,7 @@ fun TextOnlyPeoplePdfDialog(
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        text = "People Summary PDF (Text Only)",
+                        text = stringResource(R.string.text_pdf_title),
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.weight(1f),
                     )
@@ -118,7 +120,7 @@ fun TextOnlyPeoplePdfDialog(
                         onClick = onDismiss,
                         modifier = Modifier.testTag("text_pdf_close_button"),
                     ) {
-                        Icon(Icons.Default.Close, contentDescription = "Close dialog")
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.text_pdf_close_cd))
                     }
                 }
 
@@ -127,12 +129,12 @@ fun TextOnlyPeoplePdfDialog(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Filter persons by name, phone, village...") },
+                    placeholder = { Text(stringResource(R.string.text_pdf_search_hint)) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
                             IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear search")
+                                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_clear_search))
                             }
                         }
                     },
@@ -155,7 +157,7 @@ fun TextOnlyPeoplePdfDialog(
                         shape = RoundedCornerShape(12.dp),
                     ) {
                         Text(
-                            text = "${selectedIds.size} of ${records.size} selected",
+                            text = stringResource(R.string.text_pdf_selected_of, selectedIds.size, records.size),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -169,13 +171,13 @@ fun TextOnlyPeoplePdfDialog(
                             },
                             modifier = Modifier.testTag("text_pdf_select_all_button"),
                         ) {
-                            Text("Select All")
+                            Text(stringResource(R.string.text_pdf_select_all))
                         }
                         TextButton(
                             onClick = { selectedIds = emptySet() },
                             modifier = Modifier.testTag("text_pdf_clear_button"),
                         ) {
-                            Text("Clear")
+                            Text(stringResource(R.string.common_clear))
                         }
                     }
                 }
@@ -246,8 +248,12 @@ fun TextOnlyPeoplePdfDialog(
                                     )
                                 }
                                 val numericSummary = buildList {
-                                    if (p.bankAccountNumber.isNotBlank()) add("Bank: ${p.bankAccountNumber}")
-                                    if (p.aadhaarNumber.isNotBlank()) add("Aadhaar: ${p.aadhaarNumber}")
+                                    if (p.bankAccountNumber.isNotBlank()) {
+                                        add(stringResource(R.string.text_pdf_bank_prefix, p.bankAccountNumber))
+                                    }
+                                    if (p.aadhaarNumber.isNotBlank()) {
+                                        add(stringResource(R.string.text_pdf_aadhaar_prefix, p.aadhaarNumber))
+                                    }
                                 }.joinToString(" • ")
                                 if (numericSummary.isNotEmpty()) {
                                     Text(
@@ -279,7 +285,7 @@ fun TextOnlyPeoplePdfDialog(
                         modifier = Modifier.testTag("text_pdf_include_refs_checkbox"),
                     )
                     Text(
-                        text = "Include 7/12 & 8A reference numbers (text only)",
+                        text = stringResource(R.string.text_pdf_include_refs),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -300,7 +306,7 @@ fun TextOnlyPeoplePdfDialog(
                     ) {
                         Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Share PDF", maxLines = 1)
+                        Text(stringResource(R.string.text_pdf_share), maxLines = 1)
                     }
                     Button(
                         onClick = { onSavePdf(selectedIds, includeLandRefs) },
@@ -312,7 +318,7 @@ fun TextOnlyPeoplePdfDialog(
                     ) {
                         Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Save PDF (${selectedIds.size})", maxLines = 1)
+                        Text(stringResource(R.string.text_pdf_save_count, selectedIds.size), maxLines = 1)
                     }
                 }
             }

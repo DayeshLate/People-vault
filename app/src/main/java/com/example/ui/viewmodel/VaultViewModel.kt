@@ -14,6 +14,7 @@ import com.example.BuildConfig
 import com.example.data.local.AppDatabase
 import com.example.data.local.PersonDocumentEntity
 import com.example.data.local.PersonWithDocuments
+import com.example.data.preferences.AppLanguage
 import com.example.data.preferences.AppPreferences
 import com.example.data.preferences.ThemeMode
 import com.example.data.repository.PendingDocDraft
@@ -67,6 +68,13 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
 
     val themeMode: StateFlow<ThemeMode> = appPreferences.themeMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ThemeMode.SYSTEM)
+
+    val appLanguage: StateFlow<AppLanguage> = appPreferences.appLanguage
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            if (java.util.Locale.getDefault().language == "mr") AppLanguage.MARATHI else AppLanguage.ENGLISH,
+        )
 
     val githubRepo: StateFlow<String> = appPreferences.githubRepo
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
@@ -169,6 +177,12 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch {
             appPreferences.setThemeMode(mode)
+        }
+    }
+
+    fun setAppLanguage(language: AppLanguage) {
+        viewModelScope.launch {
+            appPreferences.setAppLanguage(language)
         }
     }
 

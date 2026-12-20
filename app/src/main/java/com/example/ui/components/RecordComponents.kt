@@ -13,10 +13,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.example.R
 import com.example.data.storage.MediaStorageManager
 import java.text.DecimalFormat
 
@@ -48,7 +50,7 @@ fun PersonAvatar(
         if (photoFile != null) {
             AsyncImage(
                 model = photoFile,
-                contentDescription = "$name photo",
+                contentDescription = stringResource(R.string.common_photo_cd, name),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )

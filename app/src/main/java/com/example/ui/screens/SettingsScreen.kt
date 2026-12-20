@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Palette
@@ -54,10 +55,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.BuildConfig
+import com.example.R
+import com.example.data.preferences.AppLanguage
 import com.example.data.preferences.AppPreferences
 import com.example.data.preferences.ThemeMode
 import com.example.domain.update.AppUpdateChecker
@@ -73,6 +77,7 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val appLanguage by viewModel.appLanguage.collectAsStateWithLifecycle()
     val savedRepo by viewModel.githubRepo.collectAsStateWithLifecycle()
     val updateStatus by viewModel.updateStatus.collectAsStateWithLifecycle()
     val records by viewModel.allRecords.collectAsStateWithLifecycle()
@@ -89,7 +94,7 @@ fun SettingsScreen(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text("Settings") },
+                title = { Text(stringResource(R.string.settings_title)) },
             )
         },
     ) { innerPadding ->
@@ -107,6 +112,52 @@ fun SettingsScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
+                // Language Card (English / Marathi)
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    ),
+                    shape = MaterialTheme.shapes.large,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Default.Language,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = stringResource(R.string.settings_language),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+
+                        SingleChoiceSegmentedButtonRow(
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            AppLanguage.entries.forEachIndexed { index, language ->
+                                SegmentedButton(
+                                    selected = appLanguage == language,
+                                    onClick = { viewModel.setAppLanguage(language) },
+                                    shape = SegmentedButtonDefaults.itemShape(
+                                        index = index,
+                                        count = AppLanguage.entries.size,
+                                    ),
+                                    modifier = Modifier.testTag("language_option_${language.name.lowercase()}"),
+                                ) {
+                                    Text(language.nativeLabel, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Appearance Card (System / Light / Dark Mode)
                 Card(
                     colors = CardDefaults.cardColors(
@@ -128,7 +179,7 @@ fun SettingsScreen(
                             )
                             Spacer(Modifier.width(10.dp))
                             Text(
-                                text = "Appearance",
+                                text = stringResource(R.string.settings_appearance),
                                 style = MaterialTheme.typography.titleMedium,
                             )
                         }
@@ -141,6 +192,11 @@ fun SettingsScreen(
                                     ThemeMode.SYSTEM -> Icons.Default.BrightnessAuto
                                     ThemeMode.LIGHT -> Icons.Default.LightMode
                                     ThemeMode.DARK -> Icons.Default.DarkMode
+                                }
+                                val modeLabel = when (mode) {
+                                    ThemeMode.SYSTEM -> stringResource(R.string.settings_theme_system)
+                                    ThemeMode.LIGHT -> stringResource(R.string.settings_theme_light)
+                                    ThemeMode.DARK -> stringResource(R.string.settings_theme_dark)
                                 }
                                 SegmentedButton(
                                     selected = themeMode == mode,
@@ -160,7 +216,7 @@ fun SettingsScreen(
                                     },
                                     modifier = Modifier.testTag("theme_mode_${mode.name.lowercase()}"),
                                 ) {
-                                    Text(mode.label, maxLines = 1)
+                                    Text(modeLabel, maxLines = 1)
                                 }
                             }
                         }
@@ -189,11 +245,15 @@ fun SettingsScreen(
                             Spacer(Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = "Update Application",
+                                    text = stringResource(R.string.settings_update_title),
                                     style = MaterialTheme.typography.titleMedium,
                                 )
                                 Text(
-                                    text = "Installed: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                                    text = stringResource(
+                                        R.string.settings_installed_version,
+                                        BuildConfig.VERSION_NAME,
+                                        BuildConfig.VERSION_CODE,
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -203,8 +263,8 @@ fun SettingsScreen(
                         OutlinedTextField(
                             value = repoInput,
                             onValueChange = { repoInput = it },
-                            label = { Text("GitHub Repository (owner/repo)") },
-                            placeholder = { Text("e.g. username/RecordVault") },
+                            label = { Text(stringResource(R.string.settings_github_repo_label)) },
+                            placeholder = { Text(stringResource(R.string.settings_github_repo_hint)) },
                             singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -230,7 +290,7 @@ fun SettingsScreen(
                                         color = MaterialTheme.colorScheme.onPrimary,
                                     )
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Checking...", maxLines = 1)
+                                    Text(stringResource(R.string.settings_checking), maxLines = 1)
                                 } else {
                                     Icon(
                                         Icons.Default.SystemUpdate,
@@ -238,7 +298,7 @@ fun SettingsScreen(
                                         modifier = Modifier.size(18.dp),
                                     )
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Check Update", maxLines = 1)
+                                    Text(stringResource(R.string.settings_check_update), maxLines = 1)
                                 }
                             }
 
@@ -261,11 +321,11 @@ fun SettingsScreen(
                                 ) {
                                     Icon(
                                         Icons.Default.OpenInNew,
-                                        contentDescription = "Open Releases",
+                                        contentDescription = stringResource(R.string.settings_open_releases_cd),
                                         modifier = Modifier.size(18.dp),
                                     )
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Releases")
+                                    Text(stringResource(R.string.settings_releases))
                                 }
                             }
                         }
@@ -288,7 +348,7 @@ fun SettingsScreen(
                                             tint = MaterialTheme.colorScheme.primary,
                                         )
                                         Text(
-                                            text = "You are on the latest version (${status.currentVersion}).",
+                                            text = stringResource(R.string.settings_up_to_date, status.currentVersion),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                                         )
@@ -307,7 +367,7 @@ fun SettingsScreen(
                                         verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         Text(
-                                            text = "New Version Available: ${status.releaseName}",
+                                            text = stringResource(R.string.settings_new_version, status.releaseName),
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -343,9 +403,9 @@ fun SettingsScreen(
                                             Spacer(Modifier.width(6.dp))
                                             Text(
                                                 if (status.apkDownloadUrl != null) {
-                                                    "Download & Install Update APK (${status.latestTag})"
+                                                    stringResource(R.string.settings_download_apk, status.latestTag)
                                                 } else {
-                                                    "Open Release Page (${status.latestTag})"
+                                                    stringResource(R.string.settings_open_release_page, status.latestTag)
                                                 }
                                             )
                                         }
@@ -397,12 +457,16 @@ fun SettingsScreen(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text(
-                            text = "About RecordVault",
+                            text = stringResource(R.string.settings_about_title),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
                         Text(
-                            text = "${records.size} records • ${formatFileSize(mediaBytes)}",
+                            text = stringResource(
+                                R.string.settings_about_summary,
+                                records.size,
+                                formatFileSize(mediaBytes),
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }

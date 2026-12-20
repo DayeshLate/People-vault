@@ -59,10 +59,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
 import com.example.data.local.PersonWithDocuments
 import com.example.domain.export.PersonSelectionConfig
 import com.example.ui.components.PersonAvatar
@@ -115,12 +117,14 @@ fun BatchCenterScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("Print & Batch Export")
+                        Text(stringResource(R.string.batch_title))
                         Text(
                             text = if (selectedPersonsCount == 0) {
-                                "Select persons or individual documents"
+                                stringResource(R.string.batch_subtitle_empty)
+                            } else if (selectedItemsCount == 1) {
+                                stringResource(R.string.batch_subtitle_count_one, selectedPersonsCount, selectedItemsCount)
                             } else {
-                                "$selectedPersonsCount person${if (selectedPersonsCount > 1) "s" else ""} • $selectedItemsCount item${if (selectedItemsCount > 1) "s" else ""} selected"
+                                stringResource(R.string.batch_subtitle_count_other, selectedPersonsCount, selectedItemsCount)
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -133,13 +137,13 @@ fun BatchCenterScreen(
                             onClick = { viewModel.selectAllInHierarchy() },
                             modifier = Modifier.testTag("batch_select_all_button"),
                         ) {
-                            Text("All")
+                            Text(stringResource(R.string.common_all))
                         }
                         TextButton(
                             onClick = { viewModel.clearAllInHierarchy() },
                             modifier = Modifier.testTag("batch_clear_all_button"),
                         ) {
-                            Text("Clear")
+                            Text(stringResource(R.string.common_clear))
                         }
                     }
                 },
@@ -167,7 +171,7 @@ fun BatchCenterScreen(
                     ) {
                         Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Print ($selectedItemsCount)")
+                        Text(stringResource(R.string.batch_print_count, selectedItemsCount))
                     }
                     FilledTonalButton(
                         onClick = {
@@ -182,7 +186,7 @@ fun BatchCenterScreen(
                     ) {
                         Icon(Icons.Default.FolderZip, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Export ZIP")
+                        Text(stringResource(R.string.batch_export_zip))
                     }
                 }
             }
@@ -202,12 +206,12 @@ fun BatchCenterScreen(
                 OutlinedTextField(
                     value = query,
                     onValueChange = viewModel::updateBatchSearchQuery,
-                    placeholder = { Text("Filter hierarchy by person or document...") },
+                    placeholder = { Text(stringResource(R.string.batch_search_hint)) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     trailingIcon = {
                         if (query.isNotEmpty()) {
                             IconButton(onClick = { viewModel.updateBatchSearchQuery("") }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear filter")
+                                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.batch_clear_filter_cd))
                             }
                         }
                     },
@@ -232,9 +236,9 @@ fun BatchCenterScreen(
                     ) {
                         Text(
                             text = if (allRecords.isEmpty()) {
-                                "No records yet"
+                                stringResource(R.string.records_empty_title)
                             } else {
-                                "No matching records"
+                                stringResource(R.string.records_no_matches)
                             },
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -343,7 +347,7 @@ private fun PersonHierarchyNodeCard(
                         .filter { it.isNotBlank() }
                         .joinToString(" • ")
                     Text(
-                        text = if (subtitle.isNotBlank()) subtitle else "Tap to expand documents",
+                        text = if (subtitle.isNotBlank()) subtitle else stringResource(R.string.batch_tap_to_expand),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -367,7 +371,11 @@ private fun PersonHierarchyNodeCard(
                 ) {
                     Icon(
                         imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                        contentDescription = if (isExpanded) "Collapse ${person.name}" else "Expand ${person.name}",
+                        contentDescription = if (isExpanded) {
+                            stringResource(R.string.batch_collapse_cd, person.name)
+                        } else {
+                            stringResource(R.string.batch_expand_cd, person.name)
+                        },
                     )
                 }
             }
@@ -384,8 +392,8 @@ private fun PersonHierarchyNodeCard(
                     HierarchyChildRow(
                         checked = config.includeDetails,
                         icon = Icons.Default.Badge,
-                        title = "Personal & Bank Details",
-                        subtitle = "Name, phone, location & account summary",
+                        title = stringResource(R.string.batch_personal_bank_title),
+                        subtitle = stringResource(R.string.batch_personal_bank_subtitle),
                         onToggle = onToggleDetails,
                     )
 
@@ -393,8 +401,8 @@ private fun PersonHierarchyNodeCard(
                         HierarchyChildRow(
                             checked = config.includePhoto,
                             icon = Icons.Default.Person,
-                            title = "Profile Photo",
-                            subtitle = "Attached portrait image",
+                            title = stringResource(R.string.batch_profile_photo_title),
+                            subtitle = stringResource(R.string.batch_profile_photo_subtitle),
                             onToggle = onTogglePhoto,
                         )
                     }
@@ -403,8 +411,8 @@ private fun PersonHierarchyNodeCard(
                         HierarchyChildRow(
                             checked = config.includePassbook,
                             icon = Icons.Default.AccountBalanceWallet,
-                            title = "Bank Passbook",
-                            subtitle = "Passbook scan/PDF",
+                            title = stringResource(R.string.common_bank_passbook),
+                            subtitle = stringResource(R.string.batch_passbook_subtitle),
                             onToggle = onTogglePassbook,
                         )
                     }
@@ -413,18 +421,19 @@ private fun PersonHierarchyNodeCard(
                         HierarchyChildRow(
                             checked = config.includeAadhaar,
                             icon = Icons.Default.Badge,
-                            title = "Aadhaar Card",
-                            subtitle = "Aadhaar photo/PDF",
+                            title = stringResource(R.string.common_aadhaar_card),
+                            subtitle = stringResource(R.string.batch_aadhaar_subtitle),
                             onToggle = onToggleAadhaar,
                         )
                     }
 
                     record.documents.forEach { doc ->
+                        val docType = if (doc.isPdf) stringResource(R.string.common_pdf) else stringResource(R.string.common_image)
                         HierarchyChildRow(
                             checked = doc.id in config.selectedDocumentIds,
                             icon = if (doc.isPdf) Icons.Default.PictureAsPdf else Icons.Default.Image,
                             title = doc.title,
-                            subtitle = "${if (doc.isPdf) "PDF" else "Image"} • ${formatFileSize(doc.fileSizeBytes)}",
+                            subtitle = "$docType • ${formatFileSize(doc.fileSizeBytes)}",
                             onToggle = { onToggleDoc(doc.id) },
                         )
                     }

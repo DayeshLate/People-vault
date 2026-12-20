@@ -64,12 +64,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
 import com.example.data.location.ThaneLocationData
 import com.example.data.repository.PendingDocDraft
 import com.example.data.storage.CameraCaptureHelper
@@ -187,7 +190,7 @@ fun PersonEditorScreen(
 
     fun launchCameraFor(target: String) {
         if (!CameraCaptureHelper.hasCameraApp(context)) {
-            Toast.makeText(context, "No camera app available on this device", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.common_no_camera_app), Toast.LENGTH_SHORT).show()
             return
         }
         val uri = CameraCaptureHelper.createTempCaptureUri(context, target)
@@ -196,7 +199,7 @@ fun PersonEditorScreen(
         runCatching { cameraCaptureLauncher.launch(uri) }.onFailure {
             pendingCameraTarget = null
             pendingCameraUri = null
-            Toast.makeText(context, "Unable to open camera", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.common_camera_open_error), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -263,7 +266,7 @@ fun PersonEditorScreen(
 
     fun attemptSave() {
         if (name.trim().isEmpty()) {
-            nameError = "Please enter the person's name"
+            nameError = context.getString(R.string.editor_name_error)
             return
         }
         nameError = null
@@ -292,14 +295,17 @@ fun PersonEditorScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(if (personId == null) "Add Person" else "Edit Record")
+                    Text(
+                        if (personId == null) stringResource(R.string.editor_title_add)
+                        else stringResource(R.string.editor_title_edit)
+                    )
                 },
                 navigationIcon = {
                     IconButton(
                         onClick = onNavigateBack,
                         modifier = Modifier.testTag("editor_back_button"),
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 },
                 actions = {
@@ -309,7 +315,7 @@ fun PersonEditorScreen(
                     ) {
                         Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Save")
+                        Text(stringResource(R.string.common_save))
                     }
                 },
             )
@@ -343,7 +349,7 @@ fun PersonEditorScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            text = "Personal Details",
+                            text = stringResource(R.string.editor_personal_details),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -382,7 +388,10 @@ fun PersonEditorScreen(
                                     ) {
                                         Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(6.dp))
-                                        Text(if (photoPath == null) "Gallery" else "Change")
+                                        Text(
+                                            if (photoPath == null) stringResource(R.string.common_gallery)
+                                            else stringResource(R.string.common_change)
+                                        )
                                     }
                                     OutlinedButton(
                                         onClick = { launchCameraFor("photo") },
@@ -390,7 +399,7 @@ fun PersonEditorScreen(
                                     ) {
                                         Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(6.dp))
-                                        Text("Camera")
+                                        Text(stringResource(R.string.common_camera))
                                     }
                                 }
                                 if (photoPath != null) {
@@ -400,7 +409,7 @@ fun PersonEditorScreen(
                                             photoPath = null
                                         },
                                     ) {
-                                        Text("Remove Photo")
+                                        Text(stringResource(R.string.editor_remove_photo))
                                     }
                                 }
                             }
@@ -412,7 +421,7 @@ fun PersonEditorScreen(
                                 name = it
                                 if (nameError != null) nameError = null
                             },
-                            label = { Text("Full Name *") },
+                            label = { Text(stringResource(R.string.editor_full_name_label)) },
                             leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
                             isError = nameError != null,
                             supportingText = nameError?.let { err -> { Text(err) } },
@@ -426,7 +435,7 @@ fun PersonEditorScreen(
                         OutlinedTextField(
                             value = phoneNumber,
                             onValueChange = { phoneNumber = it },
-                            label = { Text("Phone Number") },
+                            label = { Text(stringResource(R.string.common_phone_number)) },
                             leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
@@ -464,7 +473,7 @@ fun PersonEditorScreen(
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         Text(
-                            text = "Bank & Identity Documents",
+                            text = stringResource(R.string.editor_bank_identity),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -472,7 +481,7 @@ fun PersonEditorScreen(
                         OutlinedTextField(
                             value = bankAccountNumber,
                             onValueChange = { bankAccountNumber = it },
-                            label = { Text("Bank Account No") },
+                            label = { Text(stringResource(R.string.common_bank_account_no)) },
                             leadingIcon = { Icon(Icons.Default.AccountBalance, contentDescription = null) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -489,7 +498,7 @@ fun PersonEditorScreen(
                                     aadhaarNumber = filtered
                                 }
                             },
-                            label = { Text("Aadhaar Card No") },
+                            label = { Text(stringResource(R.string.common_aadhaar_card_no)) },
                             leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -501,7 +510,29 @@ fun PersonEditorScreen(
                         HorizontalDivider()
 
                         AttachmentSlotCard(
-                            title = "Bank Passbook",
+                            title = stringResource(R.string.common_photo),
+                            subtitle = "",
+                            storedPath = photoPath,
+                            mediaStorage = viewModel.mediaStorage,
+                            onTakeCameraPhoto = { launchCameraFor("photo") },
+                            onPickImage = {
+                                photoPicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            onImportPdfOrFile = null,
+                            onRemove = {
+                                photoPath?.let { removedMediaPaths.add(it) }
+                                photoPath = null
+                            },
+                            testTagPrefix = "photo_slot",
+                            contentScale = ContentScale.Fit,
+                        )
+
+                        HorizontalDivider()
+
+                        AttachmentSlotCard(
+                            title = stringResource(R.string.common_bank_passbook),
                             subtitle = "",
                             storedPath = passbookPath,
                             mediaStorage = viewModel.mediaStorage,
@@ -524,7 +555,7 @@ fun PersonEditorScreen(
                         HorizontalDivider()
 
                         AttachmentSlotCard(
-                            title = "Aadhaar Card",
+                            title = stringResource(R.string.common_aadhaar_card),
                             subtitle = "",
                             storedPath = aadhaarPath,
                             mediaStorage = viewModel.mediaStorage,
@@ -553,7 +584,7 @@ fun PersonEditorScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "Other Documents (${pendingDocs.size})",
+                                text = stringResource(R.string.detail_other_documents_count, pendingDocs.size),
                                 style = MaterialTheme.typography.titleSmall,
                                 modifier = Modifier.weight(1f),
                             )
@@ -561,7 +592,7 @@ fun PersonEditorScreen(
                                 onClick = { showAddTitledDocDialog = true },
                                 modifier = Modifier.testTag("add_other_doc_button"),
                             ) {
-                                Icon(Icons.Default.Add, contentDescription = "Add document")
+                                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.detail_add_document_cd))
                             }
                         }
 
@@ -590,13 +621,14 @@ fun PersonEditorScreen(
                                             onValueChange = { newTitle ->
                                                 pendingDocs[idx] = doc.copy(title = newTitle)
                                             },
-                                            label = { Text("Document Title") },
+                                            label = { Text(stringResource(R.string.detail_doc_title_label)) },
                                             singleLine = true,
                                             modifier = Modifier.fillMaxWidth(),
                                         )
                                         Spacer(Modifier.height(4.dp))
+                                        val docType = if (doc.isPdf) stringResource(R.string.common_pdf) else stringResource(R.string.common_image)
                                         Text(
-                                            text = "${if (doc.isPdf) "PDF" else "Image"} • ${formatFileSize(doc.sizeBytes)}",
+                                            text = "$docType • ${formatFileSize(doc.sizeBytes)}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -610,7 +642,7 @@ fun PersonEditorScreen(
                                     ) {
                                         Icon(
                                             Icons.Default.DeleteOutline,
-                                            contentDescription = "Remove ${doc.title}",
+                                            contentDescription = stringResource(R.string.common_remove_cd, doc.title),
                                             tint = MaterialTheme.colorScheme.error,
                                         )
                                     }
@@ -629,7 +661,10 @@ fun PersonEditorScreen(
                 ) {
                     Icon(Icons.Default.Check, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text(if (personId == null) "Save Person Record" else "Update Record")
+                    Text(
+                        if (personId == null) stringResource(R.string.editor_save_person)
+                        else stringResource(R.string.editor_update_record)
+                    )
                 }
 
                 Spacer(Modifier.height(24.dp))

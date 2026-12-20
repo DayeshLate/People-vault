@@ -1,0 +1,306 @@
+<resources>
+    <string name="app_name">RecordVault</string>
+
+    <!-- Bottom / Rail Navigation -->
+    <string name="nav_records">नोंदी</string>
+    <string name="nav_batch">प्रिंट व ZIP</string>
+    <string name="nav_backup">बॅकअप</string>
+    <string name="nav_settings">सेटिंग्ज</string>
+
+    <!-- Common Actions & Labels -->
+    <string name="common_back">मागे</string>
+    <string name="common_cancel">रद्द करा</string>
+    <string name="common_save">जतन करा</string>
+    <string name="common_delete">हटवा</string>
+    <string name="common_remove">काढा</string>
+    <string name="common_edit">संपादित करा</string>
+    <string name="common_clear">साफ करा</string>
+    <string name="common_all">सर्व</string>
+    <string name="common_all_count">सर्व (%1$d)</string>
+    <string name="common_search">शोधा</string>
+    <string name="common_clear_search">शोध साफ करा</string>
+    <string name="common_close">बंद करा</string>
+    <string name="common_camera">कॅमेरा</string>
+    <string name="common_photo">फोटो</string>
+    <string name="common_photos">फोटो</string>
+    <string name="common_image">छायाचित्र</string>
+    <string name="common_pdf">PDF</string>
+    <string name="common_pdf_document">PDF दस्तऐवज</string>
+    <string name="common_pdf_or_file">PDF / फाइल</string>
+    <string name="common_gallery">गॅलरी</string>
+    <string name="common_change">बदला</string>
+    <string name="common_export">निर्यात</string>
+    <string name="common_share">शेअर करा</string>
+    <string name="common_print">प्रिंट</string>
+    <string name="common_zip">ZIP</string>
+    <string name="common_district">जिल्हा</string>
+    <string name="common_taluka">तालुका</string>
+    <string name="common_village">गाव</string>
+    <string name="common_phone">फोन</string>
+    <string name="common_phone_number">फोन क्रमांक</string>
+    <string name="common_name">नाव</string>
+    <string name="common_bank_account">बँक खाते</string>
+    <string name="common_bank_account_no">बँक खाते क्रमांक</string>
+    <string name="common_bank_passbook">बँक पासबुक</string>
+    <string name="common_passbook">पासबुक</string>
+    <string name="common_aadhaar">आधार</string>
+    <string name="common_aadhaar_card">आधार कार्ड</string>
+    <string name="common_aadhaar_card_no">आधार कार्ड क्रमांक</string>
+    <string name="common_712">७/१२</string>
+    <string name="common_8a">८अ</string>
+    <string name="common_persons">व्यक्ती</string>
+    <string name="common_docs">कागदपत्रे</string>
+    <string name="common_files">फाइल्स</string>
+    <string name="common_media">मीडिया</string>
+    <string name="common_copied">%1$s कॉपी केले</string>
+    <string name="common_no_camera_app">या डिव्हाइसवर कॅमेरा अ‍ॅप उपलब्ध नाही</string>
+    <string name="common_camera_open_error">कॅमेरा उघडता आला नाही</string>
+    <string name="common_more_options">अधिक पर्याय</string>
+    <string name="common_more_actions_for">%1$s साठी अधिक पर्याय</string>
+    <string name="common_photo_cd">%1$s चा फोटो</string>
+    <string name="common_preview_cd">%1$s चे पूर्वावलोकन</string>
+    <string name="common_image_cd">%1$s चे छायाचित्र</string>
+    <string name="common_rename_cd">%1$s चे नाव बदला</string>
+    <string name="common_export_cd">%1$s निर्यात करा</string>
+    <string name="common_share_cd">%1$s शेअर करा</string>
+    <string name="common_delete_cd">%1$s हटवा</string>
+    <string name="common_remove_cd">%1$s काढा</string>
+
+    <!-- Records List Screen -->
+    <string name="records_stored_one">%1$d जतन नोंद</string>
+    <string name="records_stored_other">%1$d जतन नोंदी</string>
+    <string name="records_selected_count">%1$d निवडले</string>
+    <string name="records_exit_selection">निवड मोड बंद करा</string>
+    <string name="records_select_all_visible">दिसणाऱ्या सर्व नोंदी निवडा</string>
+    <string name="records_select_multiple">अनेक नोंदी निवडा</string>
+    <string name="records_export_text_pdf_cd">व्यक्ती सारांश PDF निर्यात करा (फक्त मजकूर)</string>
+    <string name="records_add_person">व्यक्ती जोडा</string>
+    <string name="records_text_pdf">मजकूर PDF</string>
+    <string name="records_tree">निवड यादी</string>
+    <string name="records_search_hint">नाव, फोन, गाव, बँक/आधार शोधा…</string>
+    <string name="records_district_suffix">%1$s जि.</string>
+    <string name="records_doc_one">%1$d कागदपत्र</string>
+    <string name="records_doc_other">%1$d कागदपत्रे</string>
+    <string name="records_menu_land">७/१२ व ८अ नोंदी</string>
+    <string name="records_menu_print_dossier">माहिती प्रिंट करा</string>
+    <string name="records_empty_illustration_cd">रिक्त नोंदी चित्र</string>
+    <string name="records_empty_title">अद्याप कोणत्याही नोंदी नाहीत</string>
+    <string name="records_empty_add_first">पहिली व्यक्ती जोडा</string>
+    <string name="records_empty_restore">बॅकअप पुनर्संचयित करा (.zip)</string>
+    <string name="records_no_matches">जुळणाऱ्या नोंदी आढळल्या नाहीत</string>
+    <string name="records_clear_filters">शोध व फिल्टर साफ करा</string>
+    <string name="records_delete_dialog_title">नोंद हटवायची का?</string>
+    <string name="records_delete_dialog_message">%1$s आणि त्याचे सर्व फोटो व कागदपत्रे या डिव्हाइसवरून हटवायचे का? ही कृती पूर्ववत करता येणार नाही.</string>
+
+    <!-- Person Detail Screen -->
+    <string name="detail_title_fallback">व्यक्तीचा तपशील</string>
+    <string name="detail_loading">नोंद लोड होत आहे…</string>
+    <string name="detail_edit_cd">नोंद संपादित करा</string>
+    <string name="detail_print_cd">नोंद प्रिंट करा</string>
+    <string name="detail_export_dossier_pdf">तपशील PDF निर्यात करा</string>
+    <string name="detail_share_dossier_pdf">तपशील PDF शेअर करा</string>
+    <string name="detail_delete_record">नोंद हटवा</string>
+    <string name="detail_copy_phone_cd">फोन क्रमांक कॉपी करा</string>
+    <string name="detail_call_cd">%1$s ला कॉल करा</string>
+    <string name="detail_hide_account_cd">खाते क्रमांक लपवा</string>
+    <string name="detail_show_account_cd">खाते क्रमांक दाखवा</string>
+    <string name="detail_copy_account_cd">बँक खाते क्रमांक कॉपी करा</string>
+    <string name="detail_hide_aadhaar_cd">आधार क्रमांक लपवा</string>
+    <string name="detail_show_aadhaar_cd">आधार क्रमांक दाखवा</string>
+    <string name="detail_copy_aadhaar_cd">आधार कार्ड क्रमांक कॉपी करा</string>
+    <string name="detail_print_dossier">माहिती प्रिंट</string>
+    <string name="detail_export_pdf">PDF निर्यात</string>
+    <string name="detail_land_records_counts">७/१२ (%1$d) व ८अ (%2$d) जमीन नोंदी</string>
+    <string name="detail_land_records_empty">७/१२ व ८अ जमीन नोंदी पहा / जोडा</string>
+    <string name="detail_not_added">जोडलेले नाही</string>
+    <string name="detail_other_documents_count">इतर कागदपत्रे (%1$d)</string>
+    <string name="detail_add_document_cd">कागदपत्र जोडा</string>
+    <string name="detail_no_documents">कागदपत्रे नाहीत</string>
+    <string name="detail_pdf_tap_preview">PDF • %1$s • पाहण्यासाठी टॅप करा</string>
+    <string name="detail_view_full">पूर्ण पहा</string>
+    <string name="detail_rename_doc_title">कागदपत्राचे नाव बदला</string>
+    <string name="detail_doc_title_label">कागदपत्राचे नाव</string>
+    <string name="detail_delete_person_title">%1$s हटवायचे का?</string>
+    <string name="detail_delete_person_message">सर्व वैयक्तिक माहिती, पासबुक, आधार कार्ड आणि जोडलेली कागदपत्रे कायमची हटवली जातील.</string>
+    <string name="detail_remove_doc_title">कागदपत्र काढायचे का?</string>
+    <string name="detail_remove_doc_message">या व्यक्तीच्या नोंदीतून \"%1$s\" काढायचे का?</string>
+
+    <!-- Person Editor Screen -->
+    <string name="editor_title_add">व्यक्ती जोडा</string>
+    <string name="editor_title_edit">नोंद संपादित करा</string>
+    <string name="editor_personal_details">वैयक्तिक माहिती</string>
+    <string name="editor_remove_photo">फोटो काढा</string>
+    <string name="editor_full_name_label">पूर्ण नाव *</string>
+    <string name="editor_name_error">कृपया व्यक्तीचे नाव टाका</string>
+    <string name="editor_bank_identity">बँक व ओळख कागदपत्रे</string>
+    <string name="editor_save_person">व्यक्तीची नोंद जतन करा</string>
+    <string name="editor_update_record">नोंद अद्यतनित करा</string>
+
+    <!-- Location & Attachment Components -->
+    <string name="location_title">पत्ता / ठिकाण</string>
+    <string name="location_thane_directory">ठाणे जिल्हा यादी</string>
+    <string name="location_select_taluka">तालुका निवडा</string>
+    <string name="location_select_village">गाव निवडा</string>
+    <string name="attachment_change_photo">फोटो बदला</string>
+    <string name="attachment_import_pdf">PDF आयात करा</string>
+    <string name="attachment_pdf_suffix">%1$s (PDF)</string>
+
+    <!-- Titled Document Import Dialog -->
+    <string name="doc_dialog_title">कागदपत्र जोडा</string>
+    <string name="doc_dialog_title_label">कागदपत्राचे नाव *</string>
+    <string name="doc_dialog_title_hint">उदा. रेशन कार्ड, पॅन कार्ड, ७/१२…</string>
+    <string name="doc_dialog_attach_file">फाइल जोडा</string>
+    <string name="doc_dialog_scanned_default">स्कॅन केलेले कागदपत्र</string>
+    <string name="doc_dialog_error_title">कृपया कागदपत्राचे नाव टाका</string>
+    <string name="doc_dialog_error_file">कृपया फोटो किंवा PDF फाइल निवडा</string>
+    <string name="doc_dialog_store">कागदपत्र जतन करा</string>
+    <string name="doc_preset_pan">पॅन कार्ड</string>
+    <string name="doc_preset_ration">रेशन कार्ड</string>
+    <string name="doc_preset_voter">मतदार ओळखपत्र</string>
+    <string name="doc_preset_712">७/१२ उतारा</string>
+    <string name="doc_preset_income">उत्पन्नाचा दाखला</string>
+    <string name="doc_preset_caste">जात प्रमाणपत्र</string>
+    <string name="doc_preset_domicile">अधिवास प्रमाणपत्र</string>
+    <string name="doc_preset_electricity">वीज बिल</string>
+
+    <!-- Batch / Print & ZIP Center Screen -->
+    <string name="batch_title">प्रिंट व एकत्रित निर्यात</string>
+    <string name="batch_subtitle_empty">व्यक्ती किंवा स्वतंत्र कागदपत्रे निवडा</string>
+    <string name="batch_subtitle_count_one">%1$d व्यक्ती • %2$d आयटम निवडला</string>
+    <string name="batch_subtitle_count_other">%1$d व्यक्ती • %2$d आयटम निवडले</string>
+    <string name="batch_print_count">प्रिंट (%1$d)</string>
+    <string name="batch_export_zip">ZIP निर्यात</string>
+    <string name="batch_search_hint">व्यक्ती किंवा कागदपत्रानुसार फिल्टर करा…</string>
+    <string name="batch_clear_filter_cd">फिल्टर साफ करा</string>
+    <string name="batch_tap_to_expand">कागदपत्रे पाहण्यासाठी टॅप करा</string>
+    <string name="batch_expand_cd">%1$s उघडा</string>
+    <string name="batch_collapse_cd">%1$s बंद करा</string>
+    <string name="batch_personal_bank_title">वैयक्तिक व बँक तपशील</string>
+    <string name="batch_personal_bank_subtitle">नाव, फोन, पत्ता व खाते सारांश</string>
+    <string name="batch_profile_photo_title">प्रोफाइल फोटो</string>
+    <string name="batch_profile_photo_subtitle">जोडलेला पासपोर्ट फोटो</string>
+    <string name="batch_passbook_subtitle">पासबुक स्कॅन/PDF</string>
+    <string name="batch_aadhaar_subtitle">आधार फोटो/PDF</string>
+
+    <!-- Backup & Storage Screen -->
+    <string name="backup_title">बॅकअप व स्टोरेज</string>
+    <string name="backup_summary_title">डिव्हाइसवरील माहिती सारांश</string>
+    <string name="backup_storage">स्टोरेज</string>
+    <string name="backup_app_version">अ‍ॅप आवृत्ती %1$s (बिल्ड %2$d)</string>
+    <string name="backup_local_title">स्थानिक बॅकअप (.zip)</string>
+    <string name="backup_save_archive">बॅकअप जतन करा (.zip)</string>
+    <string name="backup_share_archive">बॅकअप शेअर करा (.zip)</string>
+    <string name="backup_restore_archive">बॅकअपमधून पुनर्संचयित करा (.zip)</string>
+    <string name="backup_master_export_title">संपूर्ण दस्तऐवज निर्यात</string>
+    <string name="backup_text_only_pdf">व्यक्ती सारांश PDF (फक्त मजकूर)</string>
+    <string name="backup_full_pdf">संपूर्ण PDF</string>
+    <string name="backup_print_all">सर्व प्रिंट</string>
+
+    <!-- Backup Restore Preview Dialog -->
+    <string name="restore_dialog_title">बॅकअपमधून पुन्हा तयार करा</string>
+    <string name="restore_more_count">+%1$d अधिक</string>
+    <string name="restore_rebuild_all">सर्व पुन्हा तयार करा</string>
+    <string name="restore_merge">एकत्र करा</string>
+    <string name="restore_replace_all">सर्व बदला</string>
+
+    <!-- Text Only Summary PDF Dialog -->
+    <string name="text_pdf_title">व्यक्ती सारांश PDF (फक्त मजकूर)</string>
+    <string name="text_pdf_close_cd">संवाद बंद करा</string>
+    <string name="text_pdf_search_hint">नाव, फोन, गावानुसार व्यक्ती फिल्टर करा…</string>
+    <string name="text_pdf_selected_of">%2$d पैकी %1$d निवडले</string>
+    <string name="text_pdf_select_all">सर्व निवडा</string>
+    <string name="text_pdf_bank_prefix">बँक: %1$s</string>
+    <string name="text_pdf_aadhaar_prefix">आधार: %1$s</string>
+    <string name="text_pdf_include_refs">७/१२ व ८अ संदर्भ क्रमांक समाविष्ट करा (फक्त मजकूर)</string>
+    <string name="text_pdf_share">PDF शेअर</string>
+    <string name="text_pdf_save_count">PDF जतन (%1$d)</string>
+
+    <!-- Land Records Screen -->
+    <string name="land_title">७/१२ व ८अ जमीन नोंदी</string>
+    <string name="land_print_all_cd">सर्व ७/१२ व ८अ प्रिंट करा</string>
+    <string name="land_loading">व्यक्तीचा तपशील लोड होत आहे…</string>
+    <string name="land_tab_saved_count">जतन (%1$d)</string>
+    <string name="land_tab_scraper">पोर्टल वेब स्क्रॅपर</string>
+    <string name="land_loc_village">गाव: %1$s</string>
+    <string name="land_loc_taluka">तालुका: %1$s</string>
+    <string name="land_loc_district">जिल्हा: %1$s</string>
+    <string name="land_loc_not_set">ठिकाण निवडलेले नाही</string>
+    <string name="land_copy_name">नाव कॉपी</string>
+    <string name="land_copy_village">गाव कॉपी</string>
+    <string name="land_portals_title">७/१२ व ८अ पोर्टल</string>
+    <string name="land_portal_mahabhulekh">महाभूलेख</string>
+    <string name="land_portal_digital_satbara">डिजिटल सातबारा</string>
+    <string name="land_import_local_title">डिव्हाइसवरील ७/१२ व ८अ फाइल्स जोडा</string>
+    <string name="land_scan_folder">फोल्डर स्कॅन करा</string>
+    <string name="land_chip_712_count">७/१२ सातबारा (%1$d)</string>
+    <string name="land_chip_8a_count">८अ खाते (%1$d)</string>
+    <string name="land_empty">अद्याप ७/१२ किंवा ८अ कागदपत्रे नाहीत</string>
+    <string name="land_delete_title">जमीन नोंद काढायची का?</string>
+    <string name="land_delete_message">%2$s मधून \"%1$s\" हटवायचे का?</string>
+    <string name="land_this_person">ही व्यक्ती</string>
+    <string name="land_meta_gat">गट/सर्व्हे: %1$s • </string>
+    <string name="land_meta_khata">खाते क्र.: %1$s • </string>
+    <string name="land_add_712_title">७/१२ (सातबारा) कागदपत्रे जोडा</string>
+    <string name="land_add_8a_title">८अ (खाते) कागदपत्रे जोडा</string>
+    <string name="land_for_person">%1$s (%2$s) साठी</string>
+    <string name="land_ref_gat_label">सर्व्हे / गट क्रमांक</string>
+    <string name="land_ref_khata_label">खाते क्रमांक</string>
+    <string name="land_ref_gat_hint">उदा. ४५/२</string>
+    <string name="land_ref_khata_hint">उदा. १२८</string>
+    <string name="land_custom_title_label">स्वतंत्र नाव</string>
+
+    <!-- Mahabhulekh Portal View -->
+    <string name="portal_loading">%1$s लोड होत आहे…</string>
+    <string name="portal_loading_mahabhulekh">महाभूलेख लोड होत आहे…</string>
+    <string name="portal_loading_digital_satbara">डिजिटल सातबारा लोड होत आहे…</string>
+    <string name="portal_reloading">पुन्हा लोड होत आहे…</string>
+    <string name="portal_preparing_extract">संपूर्ण उतारा तयार होत आहे…</string>
+    <string name="portal_saving">जतन होत आहे…</string>
+    <string name="portal_scrape_and_save">उतारा जतन करा</string>
+    <string name="portal_saved_pdf">PDF उतारा जतन केला</string>
+    <string name="portal_saving_pdf">मूळ PDF जतन होत आहे…</string>
+    <string name="portal_capture_error">उतारा टिपता आला नाही — पुन्हा लोड करा</string>
+    <string name="portal_still_loading">पृष्ठ अजून लोड होत आहे — पुन्हा प्रयत्न करा</string>
+    <string name="portal_back_cd">पोर्टल मागे</string>
+    <string name="portal_forward_cd">पोर्टल पुढे</string>
+    <string name="portal_home_reload_cd">कोकण मुख्यपृष्ठ / पुन्हा लोड करा</string>
+    <string name="portal_reset">पोर्टल रीसेट झाले</string>
+    <string name="portal_reload">पोर्टल पुन्हा लोड करा</string>
+    <string name="portal_blocked_nav">अधिकृत महाराष्ट्र पोर्टलबाहेरील पृष्ठ अवरोधित केले</string>
+    <string name="portal_load_error">पोर्टल लोड त्रुटी: %1$s</string>
+    <string name="portal_unreachable">%1$s उघडता आले नाही — इंटरनेट तपासून पुन्हा लोड करा</string>
+    <string name="portal_recovering">पोर्टल पुन्हा सुरू होत आहे…</string>
+    <string name="portal_renderer_stopped">पोर्टल थांबले — पोर्टल पुन्हा लोड करा दाबा</string>
+    <string name="portal_blocked_download">असत्यापित बाह्य साइटवरून डाउनलोड अवरोधित केले</string>
+
+    <!-- Document Viewer Screen -->
+    <string name="viewer_reset_zoom_cd">झूम रीसेट करा</string>
+    <string name="viewer_export_cd">डिव्हाइसवर निर्यात करा</string>
+    <string name="viewer_share_cd">कागदपत्र शेअर करा</string>
+    <string name="viewer_not_found">कागदपत्र फाइल डिव्हाइसवर आढळली नाही.</string>
+    <string name="viewer_pdf_error">ही PDF फाइल उघडता आली नाही.</string>
+    <string name="viewer_pdf_page_cd">PDF पृष्ठ %1$d</string>
+    <string name="viewer_page_of">पृष्ठ %1$d / %2$d</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">सेटिंग्ज</string>
+    <string name="settings_language">भाषा</string>
+    <string name="settings_appearance">दिसणे (थीम)</string>
+    <string name="settings_theme_system">सिस्टम</string>
+    <string name="settings_theme_light">लाईट</string>
+    <string name="settings_theme_dark">डार्क</string>
+    <string name="settings_update_title">अ‍ॅप अद्यतनित करा</string>
+    <string name="settings_installed_version">सध्याची आवृत्ती: v%1$s (बिल्ड %2$d)</string>
+    <string name="settings_github_repo_label">GitHub रिपॉझिटरी (owner/repo)</string>
+    <string name="settings_github_repo_hint">उदा. username/RecordVault</string>
+    <string name="settings_checking">तपासत आहे…</string>
+    <string name="settings_check_update">अपडेट तपासा</string>
+    <string name="settings_open_releases_cd">रिलीझ उघडा</string>
+    <string name="settings_releases">रिलीझ</string>
+    <string name="settings_up_to_date">तुम्ही नवीनतम आवृत्ती (%1$s) वापरत आहात.</string>
+    <string name="settings_new_version">नवीन आवृत्ती उपलब्ध: %1$s</string>
+    <string name="settings_download_apk">नवीन APK डाउनलोड व इन्स्टॉल करा (%1$s)</string>
+    <string name="settings_open_release_page">रिलीझ पृष्ठ उघडा (%1$s)</string>
+    <string name="settings_about_title">RecordVault बद्दल</string>
+    <string name="settings_about_summary">%1$d नोंदी • %2$s</string>
+</resources>

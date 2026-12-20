@@ -52,9 +52,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.example.R
 import com.example.data.storage.MediaStorageManager
 import com.example.ui.viewmodel.VaultViewModel
 import kotlinx.coroutines.Dispatchers
@@ -105,7 +107,7 @@ fun DocumentViewerScreen(
                         onClick = onNavigateBack,
                         modifier = Modifier.testTag("viewer_back_button"),
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 },
                 actions = {
@@ -116,7 +118,7 @@ fun DocumentViewerScreen(
                                 offset = Offset.Zero
                             },
                         ) {
-                            Icon(Icons.Default.RestartAlt, contentDescription = "Reset zoom")
+                            Icon(Icons.Default.RestartAlt, contentDescription = stringResource(R.string.viewer_reset_zoom_cd))
                         }
                     }
                     IconButton(
@@ -126,13 +128,13 @@ fun DocumentViewerScreen(
                         },
                         modifier = Modifier.testTag("viewer_export_button"),
                     ) {
-                        Icon(Icons.Default.Download, contentDescription = "Export to device")
+                        Icon(Icons.Default.Download, contentDescription = stringResource(R.string.viewer_export_cd))
                     }
                     IconButton(
                         onClick = { viewModel.shareStoredFile(context, relativePath, mimeType, title) },
                         modifier = Modifier.testTag("viewer_share_button"),
                     ) {
-                        Icon(Icons.Default.Share, contentDescription = "Share document")
+                        Icon(Icons.Default.Share, contentDescription = stringResource(R.string.viewer_share_cd))
                     }
                 },
             )
@@ -145,7 +147,7 @@ fun DocumentViewerScreen(
                     .padding(innerPadding),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("Document file not found on device.")
+                Text(stringResource(R.string.viewer_not_found))
             }
             return@Scaffold
         }
@@ -217,7 +219,7 @@ private fun PdfPagesViewer(
     val renderer = rendererState
     if (renderer == null || pageCount == 0) {
         Box(modifier = modifier, contentAlignment = Alignment.Center) {
-            Text("Unable to preview this PDF file.")
+            Text(stringResource(R.string.viewer_pdf_error))
         }
         return
     }
@@ -281,7 +283,7 @@ private fun PdfPageCard(
             if (bmp != null) {
                 Image(
                     bitmap = bmp.asImageBitmap(),
-                    contentDescription = "PDF page ${pageIndex + 1}",
+                    contentDescription = stringResource(R.string.viewer_pdf_page_cd, pageIndex + 1),
                     contentScale = ContentScale.FillWidth,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -302,7 +304,7 @@ private fun PdfPageCard(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    text = "Page ${pageIndex + 1} of $totalPages",
+                    text = stringResource(R.string.viewer_page_of, pageIndex + 1, totalPages),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),

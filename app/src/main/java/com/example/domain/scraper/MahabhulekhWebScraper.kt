@@ -518,7 +518,11 @@ object MahabhulekhWebScraper {
      * Builds a safe DOM automation script that fills Division (Konkan), District, Taluka, Village,
      * Record Type (7/12 or 8A), Person Name, and Phone Number into Mahabhulekh / Digital Satbara forms.
      */
-    fun buildAutoFillScript(person: PersonEntity, targetCategory: String): String {
+    fun buildAutoFillScript(
+        person: PersonEntity,
+        targetCategory: String,
+        resetState: Boolean = false,
+    ): String {
         val qDistrict = JSONObject.quote(person.district.ifBlank { "Thane" })
         val qTaluka = JSONObject.quote(person.taluka)
         val qVillage = JSONObject.quote(person.village)
@@ -534,12 +538,26 @@ object MahabhulekhWebScraper {
                 var fullName = $qName;
                 var phoneInput = $qPhone;
                 var targetCat = $qCategory;
+                var shouldResetState = $resetState;
 
                 var locationAliases = {
                     'konkan': ['konkan', 'kokan', 'कोकण'],
                     'thane': ['thane', 'ठाणे'],
                     'palghar': ['palghar', 'पालघर'],
                     'raigad': ['raigad', 'रायगड'],
+                    'ratnagiri': ['ratnagiri', 'रत्नागिरी'],
+                    'sindhudurg': ['sindhudurg', 'सिंधुदुर्ग'],
+                    'mumbai city': ['mumbai city', 'मुंबई शहर'],
+                    'mumbai suburban': ['mumbai suburban', 'मुंबई उपनगर'],
+                    'mumbai': ['mumbai', 'मुंबई'],
+                    'pune': ['pune', 'पुणे'],
+                    'nashik': ['nashik', 'नाशिक'],
+                    'satara': ['satara', 'सातारा'],
+                    'sangli': ['sangli', 'सांगली'],
+                    'kolhapur': ['kolhapur', 'कोल्हापूर'],
+                    'solapur': ['solapur', 'सोलापूर'],
+                    'chhatrapati sambhajinagar': ['sambhajinagar', 'aurangabad', 'छत्रपती संभाजीनगर', 'संभाजीनगर', 'औरंगाबाद'],
+                    'aurangabad': ['aurangabad', 'sambhajinagar', 'औरंगाबाद', 'संभाजीनगर'],
                     'murbad': ['murbad', 'मुरबाड'],
                     'kalyan': ['kalyan', 'कल्याण'],
                     'bhiwandi': ['bhiwandi', 'भिवंडी'],
@@ -547,8 +565,15 @@ object MahabhulekhWebScraper {
                     'ambernath': ['ambernath', 'ambarnath', 'अंबरनाथ'],
                     'ulhasnagar': ['ulhasnagar', 'उल्हासनगर'],
                     'vasai': ['vasai', 'वसई'],
+                    'dahanu': ['dahanu', 'डहाणू'],
+                    'wada': ['wada', 'वाडा'],
                     'panvel': ['panvel', 'पनवेल'],
-                    'karjat': ['karjat', 'कर्जत']
+                    'karjat': ['karjat', 'कर्जत'],
+                    'alibag': ['alibag', 'alibaug', 'अलिबाग'],
+                    'pen': ['pen', 'पेण'],
+                    'roha': ['roha', 'रोहा'],
+                    'mahad': ['mahad', 'महाड'],
+                    'mangaon': ['mangaon', 'माणगाव']
                 };
 
                 // Simple Devanagari <-> Latin phonetic normalizer for matching Marathi village names
@@ -601,22 +626,26 @@ object MahabhulekhWebScraper {
                     var optLow = optionText.toLowerCase().trim();
                     var tgtLow = target.toLowerCase().trim();
                     if (!optLow || !tgtLow) return false;
-                    if (optLow.indexOf('निवडा') !== -1 || optLow.indexOf('select') !== -1 || optLow === '---' || optLow === '--') return false;
-                    if (optLow === tgtLow || optLow.indexOf(tgtLow) !== -1 || tgtLow.indexOf(optLow) !== -1) return true;
+                    if (optLow.indexOf('निवडा') !== -1 || optLow.indexOf('select') !== -1 || optLow === '---' || optLow === '--' || optLow === '-') return false;
+                    if (optLow === tgtLow) return true;
+                    // Avoid short/numeric options falsely matching longer target strings
+                    var optIsNumeric = /^\d+$/.test(optLow);
+                    if (optIsNumeric && optLow !== tgtLow) return false;
+                    if (optLow.indexOf(tgtLow) !== -1 || (optLow.length >= 2 && tgtLow.indexOf(optLow) !== -1)) return true;
                     var aliases = locationAliases[tgtLow];
                     if (aliases) {
                         for (var i = 0; i < aliases.length; i++) {
                             if (optLow.indexOf(aliases[i]) !== -1) return true;
                         }
                     }
-                    var optClean = cleanVillageSuffix(optionText);
+                    var optClean = cleanVillageSuffix(optionText).replace(/^\d+\s*[\-\.:]\s*/, '').trim();
                     var tgtClean = cleanVillageSuffix(target);
                     var nOpt = normLatin(optClean);
                     var nTgt = normLatin(tgtClean);
-                    if (nTgt.length >= 3 && (nOpt === nTgt || nOpt.indexOf(nTgt) !== -1 || nTgt.indexOf(nOpt) !== -1)) return true;
+                    if (nTgt.length >= 3 && nOpt.length >= 2 && (nOpt === nTgt || nOpt.indexOf(nTgt) !== -1 || (nOpt.length >= 3 && nTgt.indexOf(nOpt) !== -1))) return true;
                     var sOpt = phoneticSkeleton(optClean);
                     var sTgt = phoneticSkeleton(tgtClean);
-                    if (sTgt.length >= 3 && (sOpt === sTgt || sOpt.indexOf(sTgt) !== -1 || sTgt.indexOf(sOpt) !== -1)) return true;
+                    if (sTgt.length >= 3 && sOpt.length >= 3 && (sOpt === sTgt || sOpt.indexOf(sTgt) !== -1 || sTgt.indexOf(sOpt) !== -1)) return true;
                     return false;
                 }
 
@@ -641,7 +670,8 @@ object MahabhulekhWebScraper {
 
                 function setNativeInputValue(inp, value) {
                     try {
-                        var proto = window.HTMLInputElement && window.HTMLInputElement.prototype;
+                        var win = (inp.ownerDocument && inp.ownerDocument.defaultView) || window;
+                        var proto = win.HTMLInputElement && win.HTMLInputElement.prototype;
                         var desc = proto ? Object.getOwnPropertyDescriptor(proto, 'value') : null;
                         if (desc && desc.set) {
                             desc.set.call(inp, value);
@@ -657,7 +687,8 @@ object MahabhulekhWebScraper {
                 function setNativeSelectValue(sel, idx, value) {
                     try {
                         sel.selectedIndex = idx;
-                        var proto = window.HTMLSelectElement && window.HTMLSelectElement.prototype;
+                        var win = (sel.ownerDocument && sel.ownerDocument.defaultView) || window;
+                        var proto = win.HTMLSelectElement && win.HTMLSelectElement.prototype;
                         var desc = proto ? Object.getOwnPropertyDescriptor(proto, 'value') : null;
                         if (desc && desc.set) {
                             desc.set.call(sel, value);
@@ -672,6 +703,13 @@ object MahabhulekhWebScraper {
                         sel.value = value;
                     }
                     triggerEvents(sel);
+                    // Sync Select2 visible widget if attached without double-firing native change
+                    try {
+                        var winJq = (sel.ownerDocument && sel.ownerDocument.defaultView) || window;
+                        if (winJq.jQuery && sel.classList && sel.classList.contains('select2-hidden-accessible')) {
+                            winJq.jQuery(sel).trigger('change.select2');
+                        }
+                    } catch (e) {}
                 }
 
                 function cleanOwnLabelText(el) {
@@ -726,33 +764,33 @@ object MahabhulekhWebScraper {
                     var prevTxt = collectPrecedingText(el);
                     if (prevTxt) parts.push(prevTxt);
 
-                    var parent = el.parentElement;
-                    if (parent) {
-                        var pTag = (parent.tagName || '').toUpperCase();
-                        var controlsInParent = parent.querySelectorAll ? parent.querySelectorAll('select, input:not([type="hidden"]), textarea').length : 99;
-                        if (controlsInParent <= 1 || pTag === 'TD' || pTag === 'TH' || pTag === 'DD') {
-                            // Collect parent's own label/text excluding child controls
-                            var pPrev = collectPrecedingText(parent);
-                            if (pPrev) parts.push(pPrev);
-                            if (parent.closest) {
-                                var fieldWrapper = parent.closest('.form-group, .input-group, .field, .col, [class*="col-"]');
-                                if (fieldWrapper && fieldWrapper.querySelectorAll('select, input:not([type="hidden"]), textarea').length <= 1) {
-                                    var wLabels = fieldWrapper.querySelectorAll('label, span[id*="lbl" i], span[id*="Label" i], th');
-                                    for (var wl = 0; wl < wLabels.length && wl < 2; wl++) {
-                                        var lt = cleanOwnLabelText(wLabels[wl]);
-                                        if (lt) parts.push(lt);
+                    var ancestor = el.parentElement;
+                    var depth = 0;
+                    while (ancestor && depth < 3) {
+                        depth++;
+                        var aTag = (ancestor.tagName || '').toUpperCase();
+                        if (aTag === 'FORM' || aTag === 'BODY' || aTag === 'HTML') break;
+                        var controlsInAnc = ancestor.querySelectorAll ? ancestor.querySelectorAll('select, input:not([type="hidden"]), textarea').length : 99;
+                        if (controlsInAnc <= 1 || aTag === 'TD' || aTag === 'TH' || aTag === 'DD') {
+                            var aPrev = collectPrecedingText(ancestor);
+                            if (aPrev) parts.push(aPrev);
+                            if (controlsInAnc <= 1) {
+                                var aLabels = ancestor.querySelectorAll ? ancestor.querySelectorAll('label, span[id*="lbl" i], span[id*="Label" i], th, dt, h5, h6, p') : [];
+                                for (var al = 0; al < aLabels.length && al < 2; al++) {
+                                    var alt = cleanOwnLabelText(aLabels[al]);
+                                    if (alt) parts.push(alt);
+                                }
+                                for (var c = 0; c < ancestor.childNodes.length; c++) {
+                                    var node = ancestor.childNodes[c];
+                                    if (node !== el) {
+                                        var nt = cleanOwnLabelText(node);
+                                        if (nt) parts.push(nt);
                                     }
                                 }
                             }
-                        }
-                        if (controlsInParent <= 1) {
-                            for (var c = 0; c < parent.childNodes.length; c++) {
-                                var node = parent.childNodes[c];
-                                if (node !== el) {
-                                    var nt = cleanOwnLabelText(node);
-                                    if (nt) parts.push(nt);
-                                }
-                            }
+                            ancestor = ancestor.parentElement;
+                        } else {
+                            break;
                         }
                     }
                     return parts.join(' ').replace(/\s+/g, ' ').toLowerCase().trim();
@@ -777,25 +815,49 @@ object MahabhulekhWebScraper {
                         t === '-';
                 }
 
+                function isVisibleSelect(sel) {
+                    try {
+                        if (sel.classList && sel.classList.contains('select2-hidden-accessible')) return true;
+                        var win = (sel.ownerDocument && sel.ownerDocument.defaultView) || window;
+                        var cs = win.getComputedStyle ? win.getComputedStyle(sel) : null;
+                        if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
+                        return true;
+                    } catch (e) {
+                        return true;
+                    }
+                }
+
                 function classifySelectRole(docRef, sel) {
-                    var idName = ((sel.id || '') + ' ' + (sel.name || '')).toLowerCase();
+                    var attrs = [
+                        sel.id || '',
+                        sel.name || '',
+                        sel.getAttribute ? (sel.getAttribute('formcontrolname') || '') : '',
+                        sel.getAttribute ? (sel.getAttribute('ng-reflect-name') || '') : '',
+                        sel.getAttribute ? (sel.getAttribute('data-name') || '') : '',
+                        sel.getAttribute ? (sel.getAttribute('data-field') || '') : '',
+                        sel.getAttribute ? (sel.getAttribute('data-testid') || '') : '',
+                        sel.getAttribute ? (sel.getAttribute('placeholder') || '') : '',
+                        sel.getAttribute ? (sel.getAttribute('aria-label') || '') : '',
+                        sel.getAttribute ? (sel.getAttribute('title') || '') : ''
+                    ];
+                    var idName = attrs.join(' ').toLowerCase();
                     var label = findFieldLabelText(docRef, sel);
                     var placeholder = (sel.options && sel.options.length > 0 ? (sel.options[0].text || '') : '').toLowerCase().trim();
                     var strictMeta = idName + ' ' + label + ' ' + placeholder;
 
-                    // Ignore survey/gat/khata/year/crop dropdowns
-                    if (/survey|gat|khata|sno|year|fasal|pik|crop|hissa|subdiv/.test(idName)) {
+                    // Ignore language/survey/gat/khata/year/crop dropdowns
+                    if (/(?:^|[^a-z])(survey|gat|khata|sno|year|fasal|pik|crop|hissa|lang|language|bhasha)(?:$|[^a-z])|भाषा निवडा|select language/.test(strictMeta)) {
                         return 'other';
                     }
 
-                    // 1. Explicit ID / name checks (avoid bare 'tal' matching 'digital'/'portal'/'total')
-                    if (/(?:^|[^a-z])(vill?|village|vcode|ccode|gaon|gav)(?:$|[^a-z])|(ddl|drp|dd|cmb|cbo|sel|lst|btn|txt)_?vill?|vill?_?(id|name|code|ddl|drp|select|list|box)/.test(idName)) {
+                    // 1. Explicit ID / name / formcontrolname checks
+                    if (/(?:^|[^a-z])(vill?|village|vcode|ccode|gaon|gav|vname)(?:$|[^a-z])|(ddl|drp|dd|cmb|cbo|sel|lst|btn|txt)_?vill?|vill?_?(id|name|code|ddl|drp|select|list|box)/.test(idName)) {
                         return 'village';
                     }
-                    if (/(?:^|[^a-z])(tal|taluka|tehsil|tahasil|tcode)(?:$|[^a-z])|(ddl|drp|dd|cmb|cbo|sel|lst|btn|txt)_?tal(?:uka)?|tal(?:uka)?_?(id|name|code|ddl|drp|select|list|box)/.test(idName)) {
+                    if (/(?:^|[^a-z])(tal|taluka|tehsil|tahasil|tcode|tname)(?:$|[^a-z])|(ddl|drp|dd|cmb|cbo|sel|lst|btn|txt)_?tal(?:uka)?|tal(?:uka)?_?(id|name|code|ddl|drp|select|list|box)/.test(idName)) {
                         return 'taluka';
                     }
-                    if (/(?:^|[^a-z])(dist|district|jilha|dcode)(?:$|[^a-z])|(ddl|drp|dd|cmb|cbo|sel|lst|btn|txt)_?dist(?:rict)?|dist(?:rict)?_?(id|name|code|ddl|drp|select|list|box)/.test(idName)) {
+                    if (/(?:^|[^a-z])(dist|district|jilha|dcode|dname)(?:$|[^a-z])|(ddl|drp|dd|cmb|cbo|sel|lst|btn|txt)_?dist(?:rict)?|dist(?:rict)?_?(id|name|code|ddl|drp|select|list|box)/.test(idName)) {
                         return 'district';
                     }
                     if (/(?:^|[^a-z])(div|division|vibhag)(?:$|[^a-z])|(ddl|drp|dd|cmb|cbo|sel|lst|btn|txt)_?div(?:ision)?|div(?:ision)?_?(id|name|code|ddl|drp|select|list|box)/.test(idName)) {
@@ -816,7 +878,7 @@ object MahabhulekhWebScraper {
                         return 'division';
                     }
 
-                    // 3. Disambiguated multi-option content signature (scan up to 150 options so Thane near end of 36 districts matches!)
+                    // 3. Disambiguated multi-option content signature (scan up to 150 options)
                     var optsDump = getOptionTexts(sel, 150);
                     var hasKonkan = optsDump.indexOf('कोकण') !== -1 || optsDump.indexOf('konkan') !== -1;
                     var hasOtherDiv = optsDump.indexOf('पुणे') !== -1 || optsDump.indexOf('pune') !== -1 || optsDump.indexOf('नाशिक') !== -1 || optsDump.indexOf('nashik') !== -1 || optsDump.indexOf('नागपूर') !== -1 || optsDump.indexOf('nagpur') !== -1 || optsDump.indexOf('अमरावती') !== -1;
@@ -825,7 +887,7 @@ object MahabhulekhWebScraper {
                     }
 
                     var hasThane = optsDump.indexOf('ठाणे') !== -1 || optsDump.indexOf('thane') !== -1;
-                    var hasOtherDist = optsDump.indexOf('पालघर') !== -1 || optsDump.indexOf('palghar') !== -1 || optsDump.indexOf('रायगड') !== -1 || optsDump.indexOf('raigad') !== -1 || optsDump.indexOf('रत्नागिरी') !== -1 || optsDump.indexOf('सिंधुदुर्ग') !== -1;
+                    var hasOtherDist = optsDump.indexOf('पालघर') !== -1 || optsDump.indexOf('palghar') !== -1 || optsDump.indexOf('रायगड') !== -1 || optsDump.indexOf('raigad') !== -1 || optsDump.indexOf('रत्नागिरी') !== -1 || optsDump.indexOf('सिंधुदुर्ग') !== -1 || optsDump.indexOf('मुंबई शहर') !== -1;
                     if (hasThane && hasOtherDist) {
                         return 'district';
                     }
@@ -969,7 +1031,9 @@ object MahabhulekhWebScraper {
                 }
 
                 function resolveRoleSelects(doc) {
-                    var selects = Array.prototype.slice.call(doc.querySelectorAll('select'));
+                    var allSelects = Array.prototype.slice.call(doc.querySelectorAll('select'));
+                    var visibleSelects = allSelects.filter(isVisibleSelect);
+                    var selects = visibleSelects.length > 0 ? visibleSelects : allSelects;
                     var divSel = null;
                     var distSel = null;
                     var talSel = null;
@@ -1011,6 +1075,42 @@ object MahabhulekhWebScraper {
                     return { divSel: divSel, distSel: distSel, talSel: talSel, vilSel: vilSel };
                 }
 
+                function findRadioLabel(docRef, radioEl) {
+                    if (!radioEl) return '';
+                    var parts = [];
+                    if (radioEl.value) parts.push(radioEl.value);
+                    if (radioEl.id) {
+                        var safeId = radioEl.id.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+                        try {
+                            var lbl = docRef.querySelector('label[for="' + safeId + '"]');
+                            if (lbl) parts.push((lbl.textContent || '').trim());
+                        } catch (e) {}
+                    }
+                    var next = radioEl.nextSibling;
+                    var steps = 0;
+                    while (next && steps < 3) {
+                        steps++;
+                        if (next.nodeType === 1 && ((next.tagName || '').toUpperCase() === 'INPUT')) break;
+                        var t = (next.textContent || '').replace(/\s+/g, ' ').trim();
+                        if (t) parts.push(t);
+                        next = next.nextSibling;
+                    }
+                    var parent = radioEl.parentElement;
+                    if (parent && parent.querySelectorAll && parent.querySelectorAll('input[type="radio"]').length === 1) {
+                        parts.push((parent.textContent || '').replace(/\s+/g, ' ').trim());
+                    }
+                    return parts.join(' ').toLowerCase().trim();
+                }
+
+                if (!window.__rvUserChangeListenerInstalled) {
+                    window.__rvUserChangeListenerInstalled = true;
+                    document.addEventListener('change', function(ev) {
+                        if (ev && ev.isTrusted && ev.target && ev.target.tagName === 'SELECT') {
+                            try { ev.target.setAttribute('data-rv-user-picked', '1'); } catch (e) {}
+                        }
+                    }, true);
+                }
+
                 var statusParts = [];
 
                 function runStep(attempt) {
@@ -1031,7 +1131,7 @@ object MahabhulekhWebScraper {
                         var vilSel = roles.vilSel;
 
                         // 1. Division dropdown (landing page)
-                        if (divSel) {
+                        if (divSel && !divSel.getAttribute('data-rv-user-picked')) {
                             var divRes = selectInDropdown(divSel, 'konkan');
                             if (divRes.matched) {
                                 if (statusParts.indexOf('Division: ' + divRes.label) === -1) statusParts.push('Division: ' + divRes.label);
@@ -1047,8 +1147,8 @@ object MahabhulekhWebScraper {
                                             }
                                         }
                                     }
-                                    if (goBtn && !window.__rvGoClicked) {
-                                        window.__rvGoClicked = true;
+                                    if (goBtn && window.__rvGoClickedUrl !== window.location.href) {
+                                        window.__rvGoClickedUrl = window.location.href;
                                         setTimeout(function() { try { goBtn.click(); } catch (e) {} }, 350);
                                         return;
                                     }
@@ -1058,7 +1158,7 @@ object MahabhulekhWebScraper {
 
                         // 2. District dropdown
                         var districtJustChanged = false;
-                        if (distSel) {
+                        if (distSel && !distSel.getAttribute('data-rv-user-picked')) {
                             var distRes = selectInDropdown(distSel, districtInput || 'Thane');
                             if (distRes.matched) {
                                 didDistrict = true;
@@ -1072,7 +1172,7 @@ object MahabhulekhWebScraper {
 
                         // 3. Taluka dropdown (wait for District postback before selecting Taluka)
                         var talukaJustChanged = false;
-                        if (talSel && talukaInput && !districtJustChanged) {
+                        if (talSel && talukaInput && !districtJustChanged && !talSel.getAttribute('data-rv-user-picked')) {
                             var talRes = selectInDropdown(talSel, talukaInput);
                             if (talRes.matched) {
                                 didTaluka = true;
@@ -1085,39 +1185,51 @@ object MahabhulekhWebScraper {
                         }
 
                         // 4. Village dropdown (wait for Taluka postback before selecting Village)
-                        if (vilSel && villageInput && !districtJustChanged && !talukaJustChanged) {
+                        var villageJustChanged = false;
+                        if (vilSel && villageInput && !districtJustChanged && !talukaJustChanged && !vilSel.getAttribute('data-rv-user-picked')) {
                             var vilRes = selectInDropdown(vilSel, villageInput);
                             if (vilRes.matched) {
                                 didVillage = true;
+                                if (vilRes.changed) {
+                                    pendingPostback = true;
+                                    villageJustChanged = true;
+                                }
                                 if (statusParts.indexOf('Village: ' + vilRes.label) === -1) statusParts.push('Village: ' + vilRes.label);
                             }
                         }
 
-                        // Select 7/12 or 8A radio / label
-                        var radios = doc.querySelectorAll('input[type="radio"]');
-                        for (var r = 0; r < radios.length; r++) {
-                            var el = radios[r];
-                            var rLbl = ((el.value || '') + ' ' + findFieldLabelText(doc, el) + ' ' + (el.parentElement ? (el.parentElement.textContent || '') : '')).trim();
-                            var isTarget712 = targetCat === '7/12' && (rLbl.indexOf('७/१२') !== -1 || rLbl.indexOf('7/12') !== -1);
-                            var isTarget8A = targetCat === '8A' && (rLbl.indexOf('८अ') !== -1 || rLbl.toLowerCase().indexOf('8a') !== -1 || rLbl.indexOf('8-अ') !== -1);
-                            if ((isTarget712 || isTarget8A) && !el.checked) {
-                                el.checked = true;
-                                triggerEvents(el);
-                                try { el.click(); } catch (e) {}
-                                pendingPostback = true;
+                        // Never click postback radios in the same tick as a dropdown change (avoids aborting ASP.NET postbacks)
+                        if (!districtJustChanged && !talukaJustChanged && !villageJustChanged) {
+                            var radios = doc.querySelectorAll('input[type="radio"]');
+                            for (var r = 0; r < radios.length; r++) {
+                                var el = radios[r];
+                                var rLbl = findRadioLabel(doc, el);
+                                var isTarget712 = targetCat === '7/12' && (rLbl.indexOf('७/१२') !== -1 || rLbl.indexOf('7/12') !== -1);
+                                var isTarget8A = targetCat === '8A' && (rLbl.indexOf('८अ') !== -1 || rLbl.indexOf('8a') !== -1 || rLbl.indexOf('8-अ') !== -1);
+                                if ((isTarget712 || isTarget8A) && !el.checked) {
+                                    el.checked = true;
+                                    triggerEvents(el);
+                                    try { el.click(); } catch (e) {}
+                                    pendingPostback = true;
+                                    break;
+                                }
                             }
-                        }
 
-                        // Select "Search by Name" radio if present
-                        for (var sr = 0; sr < radios.length; sr++) {
-                            var sEl = radios[sr];
-                            var sLbl = (findFieldLabelText(doc, sEl) + ' ' + ((sEl.parentElement ? sEl.parentElement.textContent : '') || '')).toLowerCase();
-                            if ((sLbl.indexOf('नाव') !== -1 || sLbl.indexOf('नांव') !== -1 || sLbl.indexOf('first name') !== -1 || sLbl.indexOf('by name') !== -1 || sLbl.indexOf('khatedar') !== -1) && !sEl.checked) {
-                                sEl.checked = true;
-                                triggerEvents(sEl);
-                                try { sEl.click(); } catch (e) {}
-                                clickedSearchRadio = true;
-                                pendingPostback = true;
+                            if (!pendingPostback) {
+                                for (var sr = 0; sr < radios.length; sr++) {
+                                    var sEl = radios[sr];
+                                    var sLbl = findRadioLabel(doc, sEl);
+                                    if (sLbl.indexOf('नाव') !== -1 || sLbl.indexOf('नांव') !== -1 || sLbl.indexOf('first name') !== -1 || sLbl.indexOf('by name') !== -1 || sLbl.indexOf('khatedar') !== -1) {
+                                        if (!sEl.checked) {
+                                            sEl.checked = true;
+                                            triggerEvents(sEl);
+                                            try { sEl.click(); } catch (e) {}
+                                            clickedSearchRadio = true;
+                                            pendingPostback = true;
+                                        }
+                                        break;
+                                    }
+                                }
                             }
                         }
 
@@ -1133,9 +1245,9 @@ object MahabhulekhWebScraper {
                     }
 
                     var needMore = pendingPostback || clickedSearchRadio || !didDistrict || !didTaluka || (villageInput && !didVillage) || (fullName && !didName);
-                    if (attempt < 20 && needMore) {
+                    if (attempt < 28 && needMore) {
                         if (window.__rvAutoFillTimer) { clearTimeout(window.__rvAutoFillTimer); }
-                        window.__rvAutoFillTimer = setTimeout(function() { runStep(attempt + 1); }, 650);
+                        window.__rvAutoFillTimer = setTimeout(function() { runStep(attempt + 1); }, 600);
                     }
                     if (window.MahabhulekhBridge && statusParts.length > 0) {
                         window.MahabhulekhBridge.reportAutoFillStatus(statusParts.join(' • '));
@@ -1168,9 +1280,9 @@ object MahabhulekhWebScraper {
                                 var changedDist = false;
                                 var changedTal = false;
 
-                                if (roles.distSel && cfg.district) {
+                                if (roles.distSel && cfg.district && !roles.distSel.getAttribute('data-rv-user-picked')) {
                                     var dCur = roles.distSel.options[roles.distSel.selectedIndex];
-                                    if (!dCur || isPlaceholderText(dCur.text)) {
+                                    if (!dCur || isPlaceholderText(dCur.text) || !matchesLocation(dCur.text, cfg.district)) {
                                         var dRes = selectInDropdown(roles.distSel, cfg.district);
                                         if (dRes.matched && dRes.changed) {
                                             changedDist = true;
@@ -1178,9 +1290,9 @@ object MahabhulekhWebScraper {
                                         }
                                     }
                                 }
-                                if (roles.talSel && cfg.taluka && !changedDist) {
+                                if (roles.talSel && cfg.taluka && !changedDist && !roles.talSel.getAttribute('data-rv-user-picked')) {
                                     var tCur = roles.talSel.options[roles.talSel.selectedIndex];
-                                    if (!tCur || isPlaceholderText(tCur.text)) {
+                                    if (!tCur || isPlaceholderText(tCur.text) || !matchesLocation(tCur.text, cfg.taluka)) {
                                         var tRes = selectInDropdown(roles.talSel, cfg.taluka);
                                         if (tRes.matched && tRes.changed) {
                                             changedTal = true;
@@ -1188,9 +1300,9 @@ object MahabhulekhWebScraper {
                                         }
                                     }
                                 }
-                                if (roles.vilSel && cfg.village && !changedDist && !changedTal) {
+                                if (roles.vilSel && cfg.village && !changedDist && !changedTal && !roles.vilSel.getAttribute('data-rv-user-picked')) {
                                     var vCur = roles.vilSel.options[roles.vilSel.selectedIndex];
-                                    if (!vCur || isPlaceholderText(vCur.text)) {
+                                    if (!vCur || isPlaceholderText(vCur.text) || !matchesLocation(vCur.text, cfg.village)) {
                                         var vRes = selectInDropdown(roles.vilSel, cfg.village);
                                         if (vRes.matched && vRes.changed && window.MahabhulekhBridge) {
                                             window.MahabhulekhBridge.reportAutoFillStatus('Village: ' + vRes.label);
@@ -1210,7 +1322,19 @@ object MahabhulekhWebScraper {
                     mo.observe(document.body, { childList: true, subtree: true });
                 }
 
-                window.__rvGoClicked = false;
+                if (shouldResetState) {
+                    window.__rvGoClickedUrl = null;
+                    try {
+                        var resetDocs = allDocs();
+                        for (var rdi = 0; rdi < resetDocs.length; rdi++) {
+                            var picked = resetDocs[rdi].querySelectorAll('select[data-rv-user-picked]');
+                            for (var pi = 0; pi < picked.length; pi++) {
+                                picked[pi].removeAttribute('data-rv-user-picked');
+                            }
+                        }
+                    } catch (e) {}
+                }
+
                 if (window.__rvAutoFillTimer) { clearTimeout(window.__rvAutoFillTimer); }
                 runStep(0);
             })();

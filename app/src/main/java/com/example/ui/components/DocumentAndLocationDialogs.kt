@@ -61,9 +61,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.example.R
 import com.example.data.location.ThaneLocationData
 import com.example.data.storage.CameraCaptureHelper
 import com.example.data.storage.ImportedMediaResult
@@ -121,7 +123,7 @@ fun ThaneLocationSection(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Location",
+                    text = stringResource(R.string.location_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -131,7 +133,7 @@ fun ThaneLocationSection(
                         shape = RoundedCornerShape(12.dp),
                     ) {
                         Text(
-                            text = "Thane District Directory",
+                            text = stringResource(R.string.location_thane_directory),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -151,7 +153,7 @@ fun ThaneLocationSection(
                         onDistrictChange(it)
                         districtExpanded = true
                     },
-                    label = { Text("District") },
+                    label = { Text(stringResource(R.string.common_district)) },
                     leadingIcon = { Icon(Icons.Default.LocationCity, contentDescription = null) },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = districtExpanded) },
                     singleLine = true,
@@ -193,8 +195,8 @@ fun ThaneLocationSection(
                         onTalukaChange(it)
                         talukaExpanded = true
                     },
-                    label = { Text("Taluka") },
-                    placeholder = { Text("Select Taluka") },
+                    label = { Text(stringResource(R.string.common_taluka)) },
+                    placeholder = { Text(stringResource(R.string.location_select_taluka)) },
                     leadingIcon = { Icon(Icons.Default.Map, contentDescription = null) },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = talukaExpanded) },
                     singleLine = true,
@@ -276,8 +278,8 @@ fun ThaneLocationSection(
                         onVillageChange(it)
                         villageExpanded = true
                     },
-                    label = { Text("Village") },
-                    placeholder = { Text("Select Village") },
+                    label = { Text(stringResource(R.string.common_village)) },
+                    placeholder = { Text(stringResource(R.string.location_select_village)) },
                     leadingIcon = { Icon(Icons.Default.Place, contentDescription = null) },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = villageExpanded) },
                     singleLine = true,
@@ -315,10 +317,11 @@ fun AttachmentSlotCard(
     storedPath: String?,
     mediaStorage: MediaStorageManager,
     onPickImage: () -> Unit,
-    onImportPdfOrFile: () -> Unit,
+    onImportPdfOrFile: (() -> Unit)? = null,
     onRemove: () -> Unit,
     testTagPrefix: String,
     onTakeCameraPhoto: (() -> Unit)? = null,
+    contentScale: ContentScale = ContentScale.Crop,
 ) {
     val resolvedFile = remember(storedPath) { mediaStorage.resolveSafeFile(storedPath) }
     val isPdf = remember(storedPath) { storedPath?.endsWith(".pdf", ignoreCase = true) == true }
@@ -347,7 +350,7 @@ fun AttachmentSlotCard(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "$title (PDF)",
+                                text = stringResource(R.string.attachment_pdf_suffix, title),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                             Text(
@@ -368,8 +371,8 @@ fun AttachmentSlotCard(
                 ) {
                     AsyncImage(
                         model = resolvedFile,
-                        contentDescription = "$title preview",
-                        contentScale = ContentScale.Crop,
+                        contentDescription = stringResource(R.string.common_preview_cd, title),
+                        contentScale = contentScale,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -388,23 +391,25 @@ fun AttachmentSlotCard(
                     ) {
                         Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Camera")
+                        Text(stringResource(R.string.common_camera))
                     }
                 }
                 OutlinedButton(
                     onClick = onPickImage,
                     modifier = Modifier.testTag("${testTagPrefix}_replace_image"),
                 ) {
-                    Text("Change Photo")
+                    Text(stringResource(R.string.attachment_change_photo))
                 }
-                OutlinedButton(
-                    onClick = onImportPdfOrFile,
-                    modifier = Modifier.testTag("${testTagPrefix}_replace_pdf"),
-                ) {
-                    Text("Import PDF")
+                if (onImportPdfOrFile != null) {
+                    OutlinedButton(
+                        onClick = onImportPdfOrFile,
+                        modifier = Modifier.testTag("${testTagPrefix}_replace_pdf"),
+                    ) {
+                        Text(stringResource(R.string.attachment_import_pdf))
+                    }
                 }
                 TextButton(onClick = onRemove) {
-                    Text("Remove")
+                    Text(stringResource(R.string.common_remove))
                 }
             }
         } else {
@@ -428,7 +433,7 @@ fun AttachmentSlotCard(
                     ) {
                         Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Camera", maxLines = 1)
+                        Text(stringResource(R.string.common_camera), maxLines = 1)
                     }
                 }
                 OutlinedButton(
@@ -439,17 +444,19 @@ fun AttachmentSlotCard(
                 ) {
                     Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Photo", maxLines = 1)
+                    Text(stringResource(R.string.common_photo), maxLines = 1)
                 }
-                OutlinedButton(
-                    onClick = onImportPdfOrFile,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("${testTagPrefix}_import_file"),
-                ) {
-                    Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("PDF / File", maxLines = 1)
+                if (onImportPdfOrFile != null) {
+                    OutlinedButton(
+                        onClick = onImportPdfOrFile,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("${testTagPrefix}_import_file"),
+                    ) {
+                        Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.common_pdf_or_file), maxLines = 1)
+                    }
                 }
             }
         }
@@ -471,18 +478,16 @@ fun TitledDocumentImportDialog(
     var fileError by remember { mutableStateOf<String?>(null) }
     var pendingCameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
 
-    val presetTitles = remember {
-        listOf(
-            "PAN Card",
-            "Ration Card",
-            "Voter ID",
-            "7/12 Extract",
-            "Income Certificate",
-            "Caste Certificate",
-            "Domicile Certificate",
-            "Electricity Bill",
-        )
-    }
+    val presetTitles = listOf(
+        stringResource(R.string.doc_preset_pan),
+        stringResource(R.string.doc_preset_ration),
+        stringResource(R.string.doc_preset_voter),
+        stringResource(R.string.doc_preset_712),
+        stringResource(R.string.doc_preset_income),
+        stringResource(R.string.doc_preset_caste),
+        stringResource(R.string.doc_preset_domicile),
+        stringResource(R.string.doc_preset_electricity),
+    )
 
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
@@ -495,7 +500,7 @@ fun TitledDocumentImportDialog(
                 importedFile = res
                 fileError = null
                 if (title.isBlank()) {
-                    title = "Scanned Document"
+                    title = context.getString(R.string.doc_dialog_scanned_default)
                 }
             }
         }
@@ -533,7 +538,7 @@ fun TitledDocumentImportDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Document") },
+        title = { Text(stringResource(R.string.doc_dialog_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
@@ -542,8 +547,8 @@ fun TitledDocumentImportDialog(
                         title = it
                         titleError = null
                     },
-                    label = { Text("Document Title *") },
-                    placeholder = { Text("e.g. Ration Card, PAN Card, 7/12...") },
+                    label = { Text(stringResource(R.string.doc_dialog_title_label)) },
+                    placeholder = { Text(stringResource(R.string.doc_dialog_title_hint)) },
                     isError = titleError != null,
                     supportingText = titleError?.let { err -> { Text(err) } },
                     singleLine = true,
@@ -571,7 +576,7 @@ fun TitledDocumentImportDialog(
                 }
 
                 Text(
-                    text = "Attach File",
+                    text = stringResource(R.string.doc_dialog_attach_file),
                     style = MaterialTheme.typography.labelLarge,
                 )
 
@@ -582,14 +587,14 @@ fun TitledDocumentImportDialog(
                     OutlinedButton(
                         onClick = {
                             if (!CameraCaptureHelper.hasCameraApp(context)) {
-                                Toast.makeText(context, "No camera app available on this device", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.common_no_camera_app), Toast.LENGTH_SHORT).show()
                                 return@OutlinedButton
                             }
                             val uri = CameraCaptureHelper.createTempCaptureUri(context, "doc")
                             pendingCameraUri = uri
                             runCatching { cameraLauncher.launch(uri) }.onFailure {
                                 pendingCameraUri = null
-                                Toast.makeText(context, "Unable to open camera", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.common_camera_open_error), Toast.LENGTH_SHORT).show()
                             }
                         },
                         modifier = Modifier
@@ -598,7 +603,7 @@ fun TitledDocumentImportDialog(
                     ) {
                         Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Camera", maxLines = 1)
+                        Text(stringResource(R.string.common_camera), maxLines = 1)
                     }
                     OutlinedButton(
                         onClick = {
@@ -612,7 +617,7 @@ fun TitledDocumentImportDialog(
                     ) {
                         Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Image", maxLines = 1)
+                        Text(stringResource(R.string.common_image), maxLines = 1)
                     }
                     OutlinedButton(
                         onClick = {
@@ -624,7 +629,7 @@ fun TitledDocumentImportDialog(
                     ) {
                         Icon(Icons.Default.AttachFile, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("PDF", maxLines = 1)
+                        Text(stringResource(R.string.common_pdf), maxLines = 1)
                     }
                 }
 
@@ -668,23 +673,23 @@ fun TitledDocumentImportDialog(
                     val trimmedTitle = title.trim()
                     val file = importedFile
                     if (trimmedTitle.isEmpty()) {
-                        titleError = "Please enter a title for this document"
+                        titleError = context.getString(R.string.doc_dialog_error_title)
                         return@Button
                     }
                     if (file == null) {
-                        fileError = "Please select an image or PDF file"
+                        fileError = context.getString(R.string.doc_dialog_error_file)
                         return@Button
                     }
                     onConfirm(trimmedTitle, file)
                 },
                 modifier = Modifier.testTag("dialog_save_titled_doc_btn"),
             ) {
-                Text("Store Document")
+                Text(stringResource(R.string.doc_dialog_store))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.common_cancel))
             }
         },
     )

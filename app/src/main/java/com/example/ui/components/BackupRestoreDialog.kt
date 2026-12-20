@@ -22,9 +22,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.domain.export.BackupArchivePreview
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -52,7 +54,7 @@ fun BackupRestorePreviewDialog(
             )
         },
         title = {
-            Text("Rebuild from Backup")
+            Text(stringResource(R.string.restore_dialog_title))
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -66,25 +68,25 @@ fun BackupRestorePreviewDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    PreviewCountTile("Persons", preview.personCount, Modifier.weight(1f))
-                    PreviewCountTile("Docs", preview.documentCount, Modifier.weight(1f))
-                    PreviewCountTile("Media", preview.mediaEntriesPresent, Modifier.weight(1f))
+                    PreviewCountTile(stringResource(R.string.common_persons), preview.personCount, Modifier.weight(1f))
+                    PreviewCountTile(stringResource(R.string.common_docs), preview.documentCount, Modifier.weight(1f))
+                    PreviewCountTile(stringResource(R.string.common_media), preview.mediaEntriesPresent, Modifier.weight(1f))
                 }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    PreviewCountTile("7/12", preview.satbara712Count, Modifier.weight(1f))
-                    PreviewCountTile("8A", preview.khate8ACount, Modifier.weight(1f))
-                    PreviewCountTile("Passbook", preview.passbookCount, Modifier.weight(1f))
-                    PreviewCountTile("Aadhaar", preview.aadhaarCount, Modifier.weight(1f))
+                    PreviewCountTile(stringResource(R.string.common_712), preview.satbara712Count, Modifier.weight(1f))
+                    PreviewCountTile(stringResource(R.string.common_8a), preview.khate8ACount, Modifier.weight(1f))
+                    PreviewCountTile(stringResource(R.string.common_passbook), preview.passbookCount, Modifier.weight(1f))
+                    PreviewCountTile(stringResource(R.string.common_aadhaar), preview.aadhaarCount, Modifier.weight(1f))
                 }
 
                 if (preview.sampleNames.isNotEmpty()) {
                     val more = (preview.personCount - preview.sampleNames.size).coerceAtLeast(0)
                     val summary = preview.sampleNames.joinToString(", ") +
-                        if (more > 0) " +$more more" else ""
+                        if (more > 0) " " + stringResource(R.string.restore_more_count, more) else ""
                     Text(
                         text = summary,
                         style = MaterialTheme.typography.bodySmall,
@@ -103,28 +105,28 @@ fun BackupRestorePreviewDialog(
                 ) {
                     Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Rebuild All")
+                    Text(stringResource(R.string.restore_rebuild_all))
                 }
             } else {
                 Button(
                     onClick = onMerge,
                     modifier = Modifier.testTag("restore_merge_button"),
                 ) {
-                    Text("Merge")
+                    Text(stringResource(R.string.restore_merge))
                 }
             }
         },
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = onDismiss) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.common_cancel))
                 }
                 if (existingRecordCount > 0) {
                     TextButton(
                         onClick = onRebuildReplace,
                         modifier = Modifier.testTag("restore_replace_button"),
                     ) {
-                        Text("Replace All", color = MaterialTheme.colorScheme.error)
+                        Text(stringResource(R.string.restore_replace_all), color = MaterialTheme.colorScheme.error)
                     }
                 }
             }

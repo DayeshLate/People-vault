@@ -1,10 +1,15 @@
 package com.example
 
+import android.content.ContextWrapper
+import android.content.res.AssetManager
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.StringRes
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,13 +41,18 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -79,10 +89,27 @@ class MainActivity : ComponentActivity() {
         setContent {
             val vaultViewModel: VaultViewModel = viewModel()
             val themeMode by vaultViewModel.themeMode.collectAsStateWithLifecycle()
+            val appLanguage by vaultViewModel.appLanguage.collectAsStateWithLifecycle()
             val darkTheme = when (themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
+            }
+            val baseContext = LocalContext.current
+            val baseConfig = LocalConfiguration.current
+            val localizedConfig = remember(appLanguage, baseConfig) {
+                val locale = Locale(appLanguage.code)
+                Configuration(baseConfig).apply {
+                    setLocale(locale)
+                    setLayoutDirection(locale)
+                }
+            }
+            val localizedContext = remember(baseContext, localizedConfig) {
+                val configCtx = baseContext.createConfigurationContext(localizedConfig)
+                object : ContextWrapper(baseContext) {
+                    override fun getResources(): Resources = configCtx.resources
+                    override fun getAssets(): AssetManager = configCtx.assets
+                }
             }
             LaunchedEffect(darkTheme) {
                 val barStyle = if (darkTheme) {
@@ -95,15 +122,20 @@ class MainActivity : ComponentActivity() {
                 }
                 enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
             }
-            RecordVaultTheme(darkTheme = darkTheme) {
-                RecordVaultApp(viewModel = vaultViewModel)
+            CompositionLocalProvider(
+                LocalConfiguration provides localizedConfig,
+                LocalContext provides localizedContext,
+            ) {
+                RecordVaultTheme(darkTheme = darkTheme) {
+                    RecordVaultApp(viewModel = vaultViewModel)
+                }
             }
         }
     }
 }
 
 private data class TopLevelDestination(
-    val label: String,
+    @StringRes val labelRes: Int,
     val route: Any,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
@@ -127,28 +159,28 @@ fun RecordVaultApp(
     val destinations = remember {
         listOf(
             TopLevelDestination(
-                label = "Records",
+                labelRes = R.string.nav_records,
                 route = RecordsRoute,
                 selectedIcon = Icons.Filled.Contacts,
                 unselectedIcon = Icons.Outlined.Contacts,
                 testTag = "nav_records",
             ),
             TopLevelDestination(
-                label = "Print & ZIP",
+                labelRes = R.string.nav_batch,
                 route = BatchCenterRoute,
                 selectedIcon = Icons.Filled.AccountTree,
                 unselectedIcon = Icons.Outlined.AccountTree,
                 testTag = "nav_batch",
             ),
             TopLevelDestination(
-                label = "Backup",
+                labelRes = R.string.nav_backup,
                 route = BackupRoute,
                 selectedIcon = Icons.Filled.Backup,
                 unselectedIcon = Icons.Outlined.Backup,
                 testTag = "nav_backup",
             ),
             TopLevelDestination(
-                label = "Settings",
+                labelRes = R.string.nav_settings,
                 route = SettingsRoute,
                 selectedIcon = Icons.Filled.Settings,
                 unselectedIcon = Icons.Outlined.Settings,
@@ -192,16 +224,17 @@ fun RecordVaultApp(
                                 is SettingsRoute -> currentDestination?.hasRoute<SettingsRoute>() == true
                                 else -> false
                             }
+                            val label = stringResource(dest.labelRes)
                             NavigationBarItem(
                                 selected = selected,
                                 onClick = { navigateTopLevel(dest.route) },
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = dest.label,
+                                        contentDescription = label,
                                     )
                                 },
-                                label = { Text(dest.label) },
+                                label = { Text(label) },
                                 modifier = Modifier.testTag(dest.testTag),
                             )
                         }
@@ -225,16 +258,17 @@ fun RecordVaultApp(
                                 is SettingsRoute -> currentDestination?.hasRoute<SettingsRoute>() == true
                                 else -> false
                             }
+                            val label = stringResource(dest.labelRes)
                             NavigationRailItem(
                                 selected = selected,
                                 onClick = { navigateTopLevel(dest.route) },
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = dest.label,
+                                        contentDescription = label,
                                     )
                                 },
-                                label = { Text(dest.label) },
+                                label = { Text(label) },
                                 modifier = Modifier.testTag(dest.testTag),
                             )
                         }

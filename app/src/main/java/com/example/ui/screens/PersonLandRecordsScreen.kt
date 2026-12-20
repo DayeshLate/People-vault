@@ -79,10 +79,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
 import com.example.data.local.PersonDocumentEntity
 import com.example.data.local.PersonWithDocuments
 import com.example.data.storage.CameraCaptureHelper
@@ -141,7 +143,7 @@ fun PersonLandRecordsScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("7/12 & 8A Land Records", maxLines = 1)
+                        Text(stringResource(R.string.land_title), maxLines = 1)
                         record?.let {
                             Text(
                                 text = it.person.name,
@@ -158,7 +160,7 @@ fun PersonLandRecordsScreen(
                         onClick = onNavigateBack,
                         modifier = Modifier.testTag("land_records_back_button"),
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 },
                 actions = {
@@ -195,7 +197,7 @@ fun PersonLandRecordsScreen(
                             },
                             modifier = Modifier.testTag("print_land_records_button"),
                         ) {
-                            Icon(Icons.Default.Print, contentDescription = "Print all 7/12 and 8A")
+                            Icon(Icons.Default.Print, contentDescription = stringResource(R.string.land_print_all_cd))
                         }
                     }
                 },
@@ -210,7 +212,7 @@ fun PersonLandRecordsScreen(
                     .padding(innerPadding),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("Loading person details...")
+                Text(stringResource(R.string.land_loading))
             }
             return@Scaffold
         }
@@ -240,13 +242,13 @@ fun PersonLandRecordsScreen(
                     Tab(
                         selected = mainModeTab == 0,
                         onClick = { mainModeTab = 0 },
-                        text = { Text("Saved (${allLandDocs.size})") },
+                        text = { Text(stringResource(R.string.land_tab_saved_count, allLandDocs.size)) },
                         modifier = Modifier.testTag("land_tab_saved"),
                     )
                     Tab(
                         selected = mainModeTab == 1,
                         onClick = { mainModeTab = 1 },
-                        text = { Text("Portal Web Scraper") },
+                        text = { Text(stringResource(R.string.land_tab_scraper)) },
                         modifier = Modifier.testTag("land_tab_scraper"),
                     )
                 }
@@ -302,13 +304,19 @@ fun PersonLandRecordsScreen(
                                             fontWeight = FontWeight.Bold,
                                         )
                                     }
-                                    val loc = listOf(
-                                        person.village.takeIf { it.isNotBlank() }?.let { "Village: $it" },
-                                        person.taluka.takeIf { it.isNotBlank() }?.let { "Taluka: $it" },
-                                        person.district.takeIf { it.isNotBlank() }?.let { "District: $it" },
-                                    ).filterNotNull().joinToString("  •  ")
+                                    val loc = listOfNotNull(
+                                        person.village.takeIf { it.isNotBlank() }?.let {
+                                            stringResource(R.string.land_loc_village, it)
+                                        },
+                                        person.taluka.takeIf { it.isNotBlank() }?.let {
+                                            stringResource(R.string.land_loc_taluka, it)
+                                        },
+                                        person.district.takeIf { it.isNotBlank() }?.let {
+                                            stringResource(R.string.land_loc_district, it)
+                                        },
+                                    ).joinToString("  •  ")
                                     Text(
-                                        text = loc.ifBlank { "Location not set" },
+                                        text = loc.ifBlank { stringResource(R.string.land_loc_not_set) },
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -319,15 +327,19 @@ fun PersonLandRecordsScreen(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         AssistChip(
-                                            onClick = { copyLandText(context, "Name", person.name) },
+                                            onClick = {
+                                                copyLandText(context, context.getString(R.string.common_name), person.name)
+                                            },
                                             leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                            label = { Text("Copy Name") },
+                                            label = { Text(stringResource(R.string.land_copy_name)) },
                                         )
                                         if (person.village.isNotBlank()) {
                                             AssistChip(
-                                                onClick = { copyLandText(context, "Village", person.village) },
+                                                onClick = {
+                                                    copyLandText(context, context.getString(R.string.common_village), person.village)
+                                                },
                                                 leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                                label = { Text("Copy Village") },
+                                                label = { Text(stringResource(R.string.land_copy_village)) },
                                             )
                                         }
                                     }
@@ -350,7 +362,7 @@ fun PersonLandRecordsScreen(
                                     verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     Text(
-                                        text = "7/12 & 8A Portals",
+                                        text = stringResource(R.string.land_portals_title),
                                         style = MaterialTheme.typography.titleMedium,
                                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                                     )
@@ -369,7 +381,7 @@ fun PersonLandRecordsScreen(
                                         ) {
                                             Icon(Icons.Default.Language, contentDescription = null, modifier = Modifier.size(18.dp))
                                             Spacer(Modifier.width(6.dp))
-                                            Text("Mahabhulekh")
+                                            Text(stringResource(R.string.land_portal_mahabhulekh), maxLines = 1)
                                         }
                                         FilledTonalButton(
                                             onClick = {
@@ -382,7 +394,7 @@ fun PersonLandRecordsScreen(
                                         ) {
                                             Icon(Icons.Default.TravelExplore, contentDescription = null, modifier = Modifier.size(18.dp))
                                             Spacer(Modifier.width(6.dp))
-                                            Text("Digital Satbara")
+                                            Text(stringResource(R.string.land_portal_digital_satbara), maxLines = 1)
                                         }
                                     }
                                 }
@@ -404,7 +416,7 @@ fun PersonLandRecordsScreen(
                                     verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     Text(
-                                        text = "Import Local 7/12 & 8A Files",
+                                        text = stringResource(R.string.land_import_local_title),
                                         style = MaterialTheme.typography.titleMedium,
                                         color = MaterialTheme.colorScheme.primary,
                                     )
@@ -420,7 +432,7 @@ fun PersonLandRecordsScreen(
                                         ) {
                                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                             Spacer(Modifier.width(4.dp))
-                                            Text("7/12")
+                                            Text(stringResource(R.string.common_712))
                                         }
                                         FilledTonalButton(
                                             onClick = { addDialogCategory = PersonDocumentEntity.CATEGORY_8_A },
@@ -430,7 +442,7 @@ fun PersonLandRecordsScreen(
                                         ) {
                                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                             Spacer(Modifier.width(4.dp))
-                                            Text("8A")
+                                            Text(stringResource(R.string.common_8a))
                                         }
                                     }
                                     OutlinedButton(
@@ -441,7 +453,7 @@ fun PersonLandRecordsScreen(
                                     ) {
                                         Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
-                                        Text("Scan Folder")
+                                        Text(stringResource(R.string.land_scan_folder))
                                     }
                                 }
                             }
@@ -458,17 +470,17 @@ fun PersonLandRecordsScreen(
                                 FilterChip(
                                     selected = selectedTab == "ALL",
                                     onClick = { selectedTab = "ALL" },
-                                    label = { Text("All (${allLandDocs.size})") },
+                                    label = { Text(stringResource(R.string.common_all_count, allLandDocs.size)) },
                                 )
                                 FilterChip(
                                     selected = selectedTab == PersonDocumentEntity.CATEGORY_7_12,
                                     onClick = { selectedTab = PersonDocumentEntity.CATEGORY_7_12 },
-                                    label = { Text("7/12 Satbara (${docs712.size})") },
+                                    label = { Text(stringResource(R.string.land_chip_712_count, docs712.size)) },
                                 )
                                 FilterChip(
                                     selected = selectedTab == PersonDocumentEntity.CATEGORY_8_A,
                                     onClick = { selectedTab = PersonDocumentEntity.CATEGORY_8_A },
-                                    label = { Text("8A Khate (${docs8A.size})") },
+                                    label = { Text(stringResource(R.string.land_chip_8a_count, docs8A.size)) },
                                 )
                             }
                         }
@@ -495,7 +507,7 @@ fun PersonLandRecordsScreen(
                                             tint = MaterialTheme.colorScheme.primary,
                                         )
                                         Text(
-                                            text = "No 7/12 or 8A documents yet",
+                                            text = stringResource(R.string.land_empty),
                                             style = MaterialTheme.typography.titleMedium,
                                         )
                                     }
@@ -551,8 +563,16 @@ fun PersonLandRecordsScreen(
     docPendingDelete?.let { doc ->
         AlertDialog(
             onDismissRequest = { docPendingDelete = null },
-            title = { Text("Remove Land Record?") },
-            text = { Text("Delete \"${doc.title}\" from ${record?.person?.name ?: "this person"}?") },
+            title = { Text(stringResource(R.string.land_delete_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.land_delete_message,
+                        doc.title,
+                        record?.person?.name ?: stringResource(R.string.land_this_person),
+                    )
+                )
+            },
             confirmButton = {
                 Button(
                     onClick = {
@@ -560,12 +580,12 @@ fun PersonLandRecordsScreen(
                         docPendingDelete = null
                     },
                 ) {
-                    Text("Delete")
+                    Text(stringResource(R.string.common_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { docPendingDelete = null }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.common_cancel))
                 }
             },
         )
@@ -580,7 +600,7 @@ private fun LandRecordDocCard(
     onShare: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val badgeLabel = if (doc.isSatbara712) "7/12" else "8A"
+    val badgeLabel = if (doc.isSatbara712) stringResource(R.string.common_712) else stringResource(R.string.common_8a)
     val badgeBg = if (doc.isSatbara712) {
         MaterialTheme.colorScheme.primaryContainer
     } else {
@@ -631,30 +651,32 @@ private fun LandRecordDocCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(2.dp))
-                val meta = buildString {
-                    if (doc.referenceNumber.isNotBlank()) {
-                        append(if (doc.isSatbara712) "Gat/Survey: ${doc.referenceNumber} • " else "Khata: ${doc.referenceNumber} • ")
+                val refPrefix = if (doc.referenceNumber.isNotBlank()) {
+                    if (doc.isSatbara712) {
+                        stringResource(R.string.land_meta_gat, doc.referenceNumber)
+                    } else {
+                        stringResource(R.string.land_meta_khata, doc.referenceNumber)
                     }
-                    append(if (doc.isPdf) "PDF" else "Image")
-                    append(" • ")
-                    append(formatFileSize(doc.fileSizeBytes))
+                } else {
+                    ""
                 }
+                val typeLabel = if (doc.isPdf) stringResource(R.string.common_pdf) else stringResource(R.string.common_image)
                 Text(
-                    text = meta,
+                    text = "$refPrefix$typeLabel • ${formatFileSize(doc.fileSizeBytes)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             IconButton(onClick = onExport) {
-                Icon(Icons.Default.Download, contentDescription = "Export ${doc.title}")
+                Icon(Icons.Default.Download, contentDescription = stringResource(R.string.common_export_cd, doc.title))
             }
             IconButton(onClick = onShare) {
-                Icon(Icons.Default.Share, contentDescription = "Share ${doc.title}")
+                Icon(Icons.Default.Share, contentDescription = stringResource(R.string.common_share_cd, doc.title))
             }
             IconButton(onClick = onDelete) {
                 Icon(
                     Icons.Default.Delete,
-                    contentDescription = "Delete ${doc.title}",
+                    contentDescription = stringResource(R.string.common_delete_cd, doc.title),
                     tint = MaterialTheme.colorScheme.error,
                 )
             }
@@ -704,20 +726,37 @@ private fun AddLandRecordBatchDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(if (is712) "Add 7/12 (Satbara) Documents" else "Add 8A (Khate) Documents")
+            Text(
+                if (is712) stringResource(R.string.land_add_712_title)
+                else stringResource(R.string.land_add_8a_title)
+            )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "For ${record.person.name} (${record.person.village.ifBlank { record.person.taluka }})",
+                    text = stringResource(
+                        R.string.land_for_person,
+                        record.person.name,
+                        record.person.village.ifBlank { record.person.taluka },
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 OutlinedTextField(
                     value = refNo,
                     onValueChange = { refNo = it },
-                    label = { Text(if (is712) "Survey / Gat No." else "Khata No.") },
-                    placeholder = { Text(if (is712) "e.g. 45/2" else "e.g. 128") },
+                    label = {
+                        Text(
+                            if (is712) stringResource(R.string.land_ref_gat_label)
+                            else stringResource(R.string.land_ref_khata_label)
+                        )
+                    },
+                    placeholder = {
+                        Text(
+                            if (is712) stringResource(R.string.land_ref_gat_hint)
+                            else stringResource(R.string.land_ref_khata_hint)
+                        )
+                    },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -726,7 +765,7 @@ private fun AddLandRecordBatchDialog(
                 OutlinedTextField(
                     value = customTitle,
                     onValueChange = { customTitle = it },
-                    label = { Text("Custom Title") },
+                    label = { Text(stringResource(R.string.land_custom_title_label)) },
                     placeholder = {
                         Text(
                             "$category — ${record.person.village.ifBlank { record.person.name }}"
@@ -744,7 +783,7 @@ private fun AddLandRecordBatchDialog(
                     OutlinedButton(
                         onClick = {
                             if (!CameraCaptureHelper.hasCameraApp(context)) {
-                                Toast.makeText(context, "No camera app available on this device", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.common_no_camera_app), Toast.LENGTH_SHORT).show()
                                 return@OutlinedButton
                             }
                             val uri = CameraCaptureHelper.createTempCaptureUri(
@@ -754,7 +793,7 @@ private fun AddLandRecordBatchDialog(
                             pendingCameraUri = uri
                             runCatching { cameraLauncher.launch(uri) }.onFailure {
                                 pendingCameraUri = null
-                                Toast.makeText(context, "Unable to open camera", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.common_camera_open_error), Toast.LENGTH_SHORT).show()
                             }
                         },
                         modifier = Modifier
@@ -763,7 +802,7 @@ private fun AddLandRecordBatchDialog(
                     ) {
                         Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Camera", maxLines = 1)
+                        Text(stringResource(R.string.common_camera), maxLines = 1)
                     }
                     Button(
                         onClick = {
@@ -775,7 +814,7 @@ private fun AddLandRecordBatchDialog(
                     ) {
                         Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("PDF", maxLines = 1)
+                        Text(stringResource(R.string.common_pdf), maxLines = 1)
                     }
                     FilledTonalButton(
                         onClick = {
@@ -789,7 +828,7 @@ private fun AddLandRecordBatchDialog(
                     ) {
                         Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Photos", maxLines = 1)
+                        Text(stringResource(R.string.common_photos), maxLines = 1)
                     }
                 }
             }
@@ -797,7 +836,7 @@ private fun AddLandRecordBatchDialog(
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.common_cancel))
             }
         },
     )
@@ -806,5 +845,5 @@ private fun AddLandRecordBatchDialog(
 private fun copyLandText(context: Context, label: String, value: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     clipboard?.setPrimaryClip(ClipData.newPlainText(label, value))
-    Toast.makeText(context, "$label copied", Toast.LENGTH_SHORT).show()
+    Toast.makeText(context, context.getString(R.string.common_copied, label), Toast.LENGTH_SHORT).show()
 }

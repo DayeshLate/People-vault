@@ -1,3 +1,306 @@
 <resources>
     <string name="app_name">RecordVault</string>
+
+    <!-- Bottom / Rail Navigation -->
+    <string name="nav_records">Records</string>
+    <string name="nav_batch">Print &amp; ZIP</string>
+    <string name="nav_backup">Backup</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Common Actions & Labels -->
+    <string name="common_back">Back</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_save">Save</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_remove">Remove</string>
+    <string name="common_edit">Edit</string>
+    <string name="common_clear">Clear</string>
+    <string name="common_all">All</string>
+    <string name="common_all_count">All (%1$d)</string>
+    <string name="common_search">Search</string>
+    <string name="common_clear_search">Clear search</string>
+    <string name="common_close">Close</string>
+    <string name="common_camera">Camera</string>
+    <string name="common_photo">Photo</string>
+    <string name="common_photos">Photos</string>
+    <string name="common_image">Image</string>
+    <string name="common_pdf">PDF</string>
+    <string name="common_pdf_document">PDF Document</string>
+    <string name="common_pdf_or_file">PDF / File</string>
+    <string name="common_gallery">Gallery</string>
+    <string name="common_change">Change</string>
+    <string name="common_export">Export</string>
+    <string name="common_share">Share</string>
+    <string name="common_print">Print</string>
+    <string name="common_zip">ZIP</string>
+    <string name="common_district">District</string>
+    <string name="common_taluka">Taluka</string>
+    <string name="common_village">Village</string>
+    <string name="common_phone">Phone</string>
+    <string name="common_phone_number">Phone Number</string>
+    <string name="common_name">Name</string>
+    <string name="common_bank_account">Bank Account</string>
+    <string name="common_bank_account_no">Bank Account No</string>
+    <string name="common_bank_passbook">Bank Passbook</string>
+    <string name="common_passbook">Passbook</string>
+    <string name="common_aadhaar">Aadhaar</string>
+    <string name="common_aadhaar_card">Aadhaar Card</string>
+    <string name="common_aadhaar_card_no">Aadhaar Card No</string>
+    <string name="common_712">7/12</string>
+    <string name="common_8a">8A</string>
+    <string name="common_persons">Persons</string>
+    <string name="common_docs">Docs</string>
+    <string name="common_files">Files</string>
+    <string name="common_media">Media</string>
+    <string name="common_copied">%1$s copied</string>
+    <string name="common_no_camera_app">No camera app available on this device</string>
+    <string name="common_camera_open_error">Unable to open camera</string>
+    <string name="common_more_options">More options</string>
+    <string name="common_more_actions_for">More actions for %1$s</string>
+    <string name="common_photo_cd">%1$s photo</string>
+    <string name="common_preview_cd">%1$s preview</string>
+    <string name="common_image_cd">%1$s image</string>
+    <string name="common_rename_cd">Rename %1$s</string>
+    <string name="common_export_cd">Export %1$s</string>
+    <string name="common_share_cd">Share %1$s</string>
+    <string name="common_delete_cd">Delete %1$s</string>
+    <string name="common_remove_cd">Remove %1$s</string>
+
+    <!-- Records List Screen -->
+    <string name="records_stored_one">%1$d stored record</string>
+    <string name="records_stored_other">%1$d stored records</string>
+    <string name="records_selected_count">%1$d selected</string>
+    <string name="records_exit_selection">Exit selection mode</string>
+    <string name="records_select_all_visible">Select all visible records</string>
+    <string name="records_select_multiple">Select multiple records</string>
+    <string name="records_export_text_pdf_cd">Export People Summary PDF (Text Only)</string>
+    <string name="records_add_person">Add Person</string>
+    <string name="records_text_pdf">Text PDF</string>
+    <string name="records_tree">Tree</string>
+    <string name="records_search_hint">Search name, phone, village, bank/Aadhaar…</string>
+    <string name="records_district_suffix">%1$s Dist.</string>
+    <string name="records_doc_one">%1$d doc</string>
+    <string name="records_doc_other">%1$d docs</string>
+    <string name="records_menu_land">7/12 &amp; 8A Records</string>
+    <string name="records_menu_print_dossier">Print Dossier</string>
+    <string name="records_empty_illustration_cd">Empty records illustration</string>
+    <string name="records_empty_title">No records yet</string>
+    <string name="records_empty_add_first">Add First Person</string>
+    <string name="records_empty_restore">Restore Backup (.zip)</string>
+    <string name="records_no_matches">No matching records</string>
+    <string name="records_clear_filters">Clear Search &amp; Filters</string>
+    <string name="records_delete_dialog_title">Delete Record?</string>
+    <string name="records_delete_dialog_message">Remove %1$s and all attached photos and documents from this device? This cannot be undone.</string>
+
+    <!-- Person Detail Screen -->
+    <string name="detail_title_fallback">Person Details</string>
+    <string name="detail_loading">Loading record…</string>
+    <string name="detail_edit_cd">Edit record</string>
+    <string name="detail_print_cd">Print record</string>
+    <string name="detail_export_dossier_pdf">Export Dossier PDF</string>
+    <string name="detail_share_dossier_pdf">Share Dossier PDF</string>
+    <string name="detail_delete_record">Delete Record</string>
+    <string name="detail_copy_phone_cd">Copy phone number</string>
+    <string name="detail_call_cd">Call %1$s</string>
+    <string name="detail_hide_account_cd">Hide account number</string>
+    <string name="detail_show_account_cd">Show account number</string>
+    <string name="detail_copy_account_cd">Copy bank account number</string>
+    <string name="detail_hide_aadhaar_cd">Hide Aadhaar number</string>
+    <string name="detail_show_aadhaar_cd">Show Aadhaar number</string>
+    <string name="detail_copy_aadhaar_cd">Copy Aadhaar card number</string>
+    <string name="detail_print_dossier">Print Dossier</string>
+    <string name="detail_export_pdf">Export PDF</string>
+    <string name="detail_land_records_counts">7/12 (%1$d) &amp; 8A (%2$d) Land Records</string>
+    <string name="detail_land_records_empty">Show / Add 7/12 &amp; 8A Land Records</string>
+    <string name="detail_not_added">Not added</string>
+    <string name="detail_other_documents_count">Other Documents (%1$d)</string>
+    <string name="detail_add_document_cd">Add document</string>
+    <string name="detail_no_documents">No documents</string>
+    <string name="detail_pdf_tap_preview">PDF • %1$s • Tap to preview</string>
+    <string name="detail_view_full">View Full</string>
+    <string name="detail_rename_doc_title">Rename Document</string>
+    <string name="detail_doc_title_label">Document Title</string>
+    <string name="detail_delete_person_title">Delete %1$s?</string>
+    <string name="detail_delete_person_message">All personal details, passbook, Aadhaar card, and attached documents will be permanently deleted.</string>
+    <string name="detail_remove_doc_title">Remove Document?</string>
+    <string name="detail_remove_doc_message">Remove \"%1$s\" from this person\'s record?</string>
+
+    <!-- Person Editor Screen -->
+    <string name="editor_title_add">Add Person</string>
+    <string name="editor_title_edit">Edit Record</string>
+    <string name="editor_personal_details">Personal Details</string>
+    <string name="editor_remove_photo">Remove Photo</string>
+    <string name="editor_full_name_label">Full Name *</string>
+    <string name="editor_name_error">Please enter the person\'s name</string>
+    <string name="editor_bank_identity">Bank &amp; Identity Documents</string>
+    <string name="editor_save_person">Save Person Record</string>
+    <string name="editor_update_record">Update Record</string>
+
+    <!-- Location & Attachment Components -->
+    <string name="location_title">Location</string>
+    <string name="location_thane_directory">Thane District Directory</string>
+    <string name="location_select_taluka">Select Taluka</string>
+    <string name="location_select_village">Select Village</string>
+    <string name="attachment_change_photo">Change Photo</string>
+    <string name="attachment_import_pdf">Import PDF</string>
+    <string name="attachment_pdf_suffix">%1$s (PDF)</string>
+
+    <!-- Titled Document Import Dialog -->
+    <string name="doc_dialog_title">Add Document</string>
+    <string name="doc_dialog_title_label">Document Title *</string>
+    <string name="doc_dialog_title_hint">e.g. Ration Card, PAN Card, 7/12…</string>
+    <string name="doc_dialog_attach_file">Attach File</string>
+    <string name="doc_dialog_scanned_default">Scanned Document</string>
+    <string name="doc_dialog_error_title">Please enter a title for this document</string>
+    <string name="doc_dialog_error_file">Please select an image or PDF file</string>
+    <string name="doc_dialog_store">Store Document</string>
+    <string name="doc_preset_pan">PAN Card</string>
+    <string name="doc_preset_ration">Ration Card</string>
+    <string name="doc_preset_voter">Voter ID</string>
+    <string name="doc_preset_712">7/12 Extract</string>
+    <string name="doc_preset_income">Income Certificate</string>
+    <string name="doc_preset_caste">Caste Certificate</string>
+    <string name="doc_preset_domicile">Domicile Certificate</string>
+    <string name="doc_preset_electricity">Electricity Bill</string>
+
+    <!-- Batch / Print & ZIP Center Screen -->
+    <string name="batch_title">Print &amp; Batch Export</string>
+    <string name="batch_subtitle_empty">Select persons or individual documents</string>
+    <string name="batch_subtitle_count_one">%1$d person • %2$d item selected</string>
+    <string name="batch_subtitle_count_other">%1$d persons • %2$d items selected</string>
+    <string name="batch_print_count">Print (%1$d)</string>
+    <string name="batch_export_zip">Export ZIP</string>
+    <string name="batch_search_hint">Filter hierarchy by person or document…</string>
+    <string name="batch_clear_filter_cd">Clear filter</string>
+    <string name="batch_tap_to_expand">Tap to expand documents</string>
+    <string name="batch_expand_cd">Expand %1$s</string>
+    <string name="batch_collapse_cd">Collapse %1$s</string>
+    <string name="batch_personal_bank_title">Personal &amp; Bank Details</string>
+    <string name="batch_personal_bank_subtitle">Name, phone, location &amp; account summary</string>
+    <string name="batch_profile_photo_title">Profile Photo</string>
+    <string name="batch_profile_photo_subtitle">Attached portrait image</string>
+    <string name="batch_passbook_subtitle">Passbook scan/PDF</string>
+    <string name="batch_aadhaar_subtitle">Aadhaar photo/PDF</string>
+
+    <!-- Backup & Storage Screen -->
+    <string name="backup_title">Backup &amp; Storage</string>
+    <string name="backup_summary_title">On-Device Vault Summary</string>
+    <string name="backup_storage">Storage</string>
+    <string name="backup_app_version">App Version %1$s (Build %2$d)</string>
+    <string name="backup_local_title">Local Storage Backup (.zip)</string>
+    <string name="backup_save_archive">Save Backup Archive (.zip)</string>
+    <string name="backup_share_archive">Share Backup Archive (.zip)</string>
+    <string name="backup_restore_archive">Restore from Backup (.zip)</string>
+    <string name="backup_master_export_title">Master Document Export</string>
+    <string name="backup_text_only_pdf">People Summary PDF (Text Only)</string>
+    <string name="backup_full_pdf">Full PDF</string>
+    <string name="backup_print_all">Print All</string>
+
+    <!-- Backup Restore Preview Dialog -->
+    <string name="restore_dialog_title">Rebuild from Backup</string>
+    <string name="restore_more_count">+%1$d more</string>
+    <string name="restore_rebuild_all">Rebuild All</string>
+    <string name="restore_merge">Merge</string>
+    <string name="restore_replace_all">Replace All</string>
+
+    <!-- Text Only Summary PDF Dialog -->
+    <string name="text_pdf_title">People Summary PDF (Text Only)</string>
+    <string name="text_pdf_close_cd">Close dialog</string>
+    <string name="text_pdf_search_hint">Filter persons by name, phone, village…</string>
+    <string name="text_pdf_selected_of">%1$d of %2$d selected</string>
+    <string name="text_pdf_select_all">Select All</string>
+    <string name="text_pdf_bank_prefix">Bank: %1$s</string>
+    <string name="text_pdf_aadhaar_prefix">Aadhaar: %1$s</string>
+    <string name="text_pdf_include_refs">Include 7/12 &amp; 8A reference numbers (text only)</string>
+    <string name="text_pdf_share">Share PDF</string>
+    <string name="text_pdf_save_count">Save PDF (%1$d)</string>
+
+    <!-- Land Records Screen -->
+    <string name="land_title">7/12 &amp; 8A Land Records</string>
+    <string name="land_print_all_cd">Print all 7/12 and 8A</string>
+    <string name="land_loading">Loading person details…</string>
+    <string name="land_tab_saved_count">Saved (%1$d)</string>
+    <string name="land_tab_scraper">Portal Web Scraper</string>
+    <string name="land_loc_village">Village: %1$s</string>
+    <string name="land_loc_taluka">Taluka: %1$s</string>
+    <string name="land_loc_district">District: %1$s</string>
+    <string name="land_loc_not_set">Location not set</string>
+    <string name="land_copy_name">Copy Name</string>
+    <string name="land_copy_village">Copy Village</string>
+    <string name="land_portals_title">7/12 &amp; 8A Portals</string>
+    <string name="land_portal_mahabhulekh">Mahabhulekh</string>
+    <string name="land_portal_digital_satbara">Digital Satbara</string>
+    <string name="land_import_local_title">Import Local 7/12 &amp; 8A Files</string>
+    <string name="land_scan_folder">Scan Folder</string>
+    <string name="land_chip_712_count">7/12 Satbara (%1$d)</string>
+    <string name="land_chip_8a_count">8A Khate (%1$d)</string>
+    <string name="land_empty">No 7/12 or 8A documents yet</string>
+    <string name="land_delete_title">Remove Land Record?</string>
+    <string name="land_delete_message">Delete \"%1$s\" from %2$s?</string>
+    <string name="land_this_person">this person</string>
+    <string name="land_meta_gat">Gat/Survey: %1$s • </string>
+    <string name="land_meta_khata">Khata: %1$s • </string>
+    <string name="land_add_712_title">Add 7/12 (Satbara) Documents</string>
+    <string name="land_add_8a_title">Add 8A (Khate) Documents</string>
+    <string name="land_for_person">For %1$s (%2$s)</string>
+    <string name="land_ref_gat_label">Survey / Gat No.</string>
+    <string name="land_ref_khata_label">Khata No.</string>
+    <string name="land_ref_gat_hint">e.g. 45/2</string>
+    <string name="land_ref_khata_hint">e.g. 128</string>
+    <string name="land_custom_title_label">Custom Title</string>
+
+    <!-- Mahabhulekh Portal View -->
+    <string name="portal_loading">Loading %1$s…</string>
+    <string name="portal_loading_mahabhulekh">Loading Mahabhulekh…</string>
+    <string name="portal_loading_digital_satbara">Loading Digital Satbara…</string>
+    <string name="portal_reloading">Reloading…</string>
+    <string name="portal_preparing_extract">Preparing full extract…</string>
+    <string name="portal_saving">Saving…</string>
+    <string name="portal_scrape_and_save">Scrape &amp; Save</string>
+    <string name="portal_saved_pdf">Saved PDF extract</string>
+    <string name="portal_saving_pdf">Saving original PDF…</string>
+    <string name="portal_capture_error">Could not capture extract — try reloading</string>
+    <string name="portal_still_loading">Page still loading — try again</string>
+    <string name="portal_back_cd">Portal Back</string>
+    <string name="portal_forward_cd">Portal Forward</string>
+    <string name="portal_home_reload_cd">Konkan Home / Reload</string>
+    <string name="portal_reset">Portal reset</string>
+    <string name="portal_reload">Reload Portal</string>
+    <string name="portal_blocked_nav">Blocked navigation outside official Maharashtra portal</string>
+    <string name="portal_load_error">Portal load error: %1$s</string>
+    <string name="portal_unreachable">Unable to reach %1$s — check connection and reload</string>
+    <string name="portal_recovering">Recovering portal renderer…</string>
+    <string name="portal_renderer_stopped">Portal renderer stopped — tap Reload Portal</string>
+    <string name="portal_blocked_download">Blocked download from unverified external host</string>
+
+    <!-- Document Viewer Screen -->
+    <string name="viewer_reset_zoom_cd">Reset zoom</string>
+    <string name="viewer_export_cd">Export to device</string>
+    <string name="viewer_share_cd">Share document</string>
+    <string name="viewer_not_found">Document file not found on device.</string>
+    <string name="viewer_pdf_error">Unable to preview this PDF file.</string>
+    <string name="viewer_pdf_page_cd">PDF page %1$d</string>
+    <string name="viewer_page_of">Page %1$d of %2$d</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_update_title">Update Application</string>
+    <string name="settings_installed_version">Installed: v%1$s (Build %2$d)</string>
+    <string name="settings_github_repo_label">GitHub Repository (owner/repo)</string>
+    <string name="settings_github_repo_hint">e.g. username/RecordVault</string>
+    <string name="settings_checking">Checking…</string>
+    <string name="settings_check_update">Check Update</string>
+    <string name="settings_open_releases_cd">Open Releases</string>
+    <string name="settings_releases">Releases</string>
+    <string name="settings_up_to_date">You are on the latest version (%1$s).</string>
+    <string name="settings_new_version">New Version Available: %1$s</string>
+    <string name="settings_download_apk">Download &amp; Install Update APK (%1$s)</string>
+    <string name="settings_open_release_page">Open Release Page (%1$s)</string>
+    <string name="settings_about_title">About RecordVault</string>
+    <string name="settings_about_summary">%1$d records • %2$s</string>
 </resources>

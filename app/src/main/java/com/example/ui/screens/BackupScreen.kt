@@ -50,10 +50,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.BuildConfig
+import com.example.R
 import com.example.domain.export.BackupArchivePreview
 import com.example.ui.components.BackupRestorePreviewDialog
 import com.example.ui.components.TextOnlyPeoplePdfDialog
@@ -132,7 +134,7 @@ fun BackupScreen(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text("Backup & Storage") },
+                title = { Text(stringResource(R.string.backup_title)) },
             )
         },
     ) { innerPadding ->
@@ -171,7 +173,7 @@ fun BackupScreen(
                             )
                             Spacer(Modifier.width(10.dp))
                             Text(
-                                text = "On-Device Vault Summary",
+                                text = stringResource(R.string.backup_summary_title),
                                 style = MaterialTheme.typography.titleMedium,
                             )
                         }
@@ -179,12 +181,16 @@ fun BackupScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            SummaryStatTile("Persons", "${records.size}", Modifier.weight(1f))
-                            SummaryStatTile("Files", "$totalAttachments", Modifier.weight(1f))
-                            SummaryStatTile("Storage", formatFileSize(mediaBytes), Modifier.weight(1f))
+                            SummaryStatTile(stringResource(R.string.common_persons), "${records.size}", Modifier.weight(1f))
+                            SummaryStatTile(stringResource(R.string.common_files), "$totalAttachments", Modifier.weight(1f))
+                            SummaryStatTile(stringResource(R.string.backup_storage), formatFileSize(mediaBytes), Modifier.weight(1f))
                         }
                         Text(
-                            text = "App Version ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                            text = stringResource(
+                                R.string.backup_app_version,
+                                BuildConfig.VERSION_NAME,
+                                BuildConfig.VERSION_CODE,
+                            ),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -212,7 +218,7 @@ fun BackupScreen(
                             )
                             Spacer(Modifier.width(10.dp))
                             Text(
-                                text = "Local Storage Backup (.zip)",
+                                text = stringResource(R.string.backup_local_title),
                                 style = MaterialTheme.typography.titleMedium,
                             )
                         }
@@ -229,7 +235,7 @@ fun BackupScreen(
                         ) {
                             Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Save Backup Archive (.zip)")
+                            Text(stringResource(R.string.backup_save_archive))
                         }
                         OutlinedButton(
                             onClick = { viewModel.shareLocalBackupZip(context) },
@@ -241,7 +247,7 @@ fun BackupScreen(
                         ) {
                             Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Share Backup Archive (.zip)")
+                            Text(stringResource(R.string.backup_share_archive))
                         }
                         FilledTonalButton(
                             onClick = {
@@ -260,7 +266,7 @@ fun BackupScreen(
                         ) {
                             Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Restore from Backup (.zip)")
+                            Text(stringResource(R.string.backup_restore_archive))
                         }
                     }
                 }
@@ -279,7 +285,7 @@ fun BackupScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            text = "Master Document Export",
+                            text = stringResource(R.string.backup_master_export_title),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -293,7 +299,7 @@ fun BackupScreen(
                         ) {
                             Icon(Icons.Default.TextSnippet, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("People Summary PDF (Text Only)")
+                            Text(stringResource(R.string.backup_text_only_pdf))
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -312,7 +318,7 @@ fun BackupScreen(
                             ) {
                                 Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Full PDF")
+                                Text(stringResource(R.string.backup_full_pdf))
                             }
                             OutlinedButton(
                                 onClick = { viewModel.printAllRecords(context) },
@@ -324,7 +330,7 @@ fun BackupScreen(
                             ) {
                                 Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Print All")
+                                Text(stringResource(R.string.backup_print_all))
                             }
                         }
                     }

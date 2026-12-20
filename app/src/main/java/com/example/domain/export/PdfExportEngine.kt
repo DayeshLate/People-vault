@@ -388,6 +388,21 @@ class PdfExportEngine(
                 document.finishPage(page)
             }
 
+            // Render full-page Profile Photo when selected (alongside Passbook and Aadhaar Card)
+            if (cfg.includePhoto && !record.person.photoPath.isNullOrBlank()) {
+                val photoFile = mediaStorage.resolveSafeFile(record.person.photoPath)
+                if (photoFile != null) {
+                    pageNumber = appendAttachmentFilePages(
+                        targetDocument = document,
+                        startPageNumber = pageNumber,
+                        personName = record.person.name,
+                        docTitle = "Profile Photo",
+                        file = photoFile,
+                        isCancelled = isCancelled,
+                    )
+                }
+            }
+
             // Render Bank Passbook (image or PDF)
             if (cfg.includePassbook && !record.person.passbookPath.isNullOrBlank()) {
                 val passbookFile = mediaStorage.resolveSafeFile(record.person.passbookPath)

@@ -76,10 +76,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.example.R
 import com.example.data.local.PersonDocumentEntity
 import com.example.data.storage.MediaStorageManager
 import com.example.ui.components.PersonAvatar
@@ -139,13 +141,13 @@ fun PersonDetailScreen(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text(record?.person?.name ?: "Person Details", maxLines = 1) },
+                title = { Text(record?.person?.name ?: stringResource(R.string.detail_title_fallback), maxLines = 1) },
                 navigationIcon = {
                     IconButton(
                         onClick = onNavigateBack,
                         modifier = Modifier.testTag("detail_back_button"),
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 },
                 actions = {
@@ -154,27 +156,27 @@ fun PersonDetailScreen(
                             onClick = { onEditPerson(record.person.id) },
                             modifier = Modifier.testTag("detail_edit_button"),
                         ) {
-                            Icon(Icons.Default.Edit, contentDescription = "Edit record")
+                            Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.detail_edit_cd))
                         }
                         IconButton(
                             onClick = { viewModel.printSinglePerson(context, record) },
                             modifier = Modifier.testTag("detail_print_button"),
                         ) {
-                            Icon(Icons.Default.Print, contentDescription = "Print record")
+                            Icon(Icons.Default.Print, contentDescription = stringResource(R.string.detail_print_cd))
                         }
                         Box {
                             IconButton(
                                 onClick = { showMoreMenu = true },
                                 modifier = Modifier.testTag("detail_more_button"),
                             ) {
-                                Icon(Icons.Default.MoreVert, contentDescription = "More options")
+                                Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.common_more_options))
                             }
                             DropdownMenu(
                                 expanded = showMoreMenu,
                                 onDismissRequest = { showMoreMenu = false },
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("Export Dossier PDF") },
+                                    text = { Text(stringResource(R.string.detail_export_dossier_pdf)) },
                                     leadingIcon = { Icon(Icons.Default.PictureAsPdf, contentDescription = null) },
                                     onClick = {
                                         showMoreMenu = false
@@ -183,7 +185,7 @@ fun PersonDetailScreen(
                                     },
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Share Dossier PDF") },
+                                    text = { Text(stringResource(R.string.detail_share_dossier_pdf)) },
                                     leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
                                     onClick = {
                                         showMoreMenu = false
@@ -191,7 +193,7 @@ fun PersonDetailScreen(
                                     },
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Delete Record") },
+                                    text = { Text(stringResource(R.string.detail_delete_record)) },
                                     leadingIcon = {
                                         Icon(
                                             Icons.Default.Delete,
@@ -218,7 +220,7 @@ fun PersonDetailScreen(
                     .padding(innerPadding),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("Loading record...", style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.detail_loading), style = MaterialTheme.typography.bodyLarge)
             }
             return@Scaffold
         }
@@ -259,7 +261,11 @@ fun PersonDetailScreen(
                             Box(
                                 modifier = Modifier.clickable(enabled = !person.photoPath.isNullOrBlank()) {
                                     person.photoPath?.let { path ->
-                                        onOpenDocumentViewer("${person.name} — Photo", path, "image/jpeg")
+                                        onOpenDocumentViewer(
+                                            "${person.name} — ${context.getString(R.string.common_photo)}",
+                                            path,
+                                            "image/jpeg",
+                                        )
                                     }
                                 },
                             ) {
@@ -308,7 +314,7 @@ fun PersonDetailScreen(
                             ) {
                                 Column {
                                     Text(
-                                        text = "Phone Number",
+                                        text = stringResource(R.string.common_phone_number),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -319,9 +325,11 @@ fun PersonDetailScreen(
                                 }
                                 Row {
                                     IconButton(
-                                        onClick = { copyText(context, "Phone", person.phoneNumber) },
+                                        onClick = {
+                                            copyText(context, context.getString(R.string.common_phone), person.phoneNumber)
+                                        },
                                     ) {
-                                        Icon(Icons.Default.ContentCopy, contentDescription = "Copy phone number")
+                                        Icon(Icons.Default.ContentCopy, contentDescription = stringResource(R.string.detail_copy_phone_cd))
                                     }
                                     IconButton(
                                         onClick = {
@@ -331,7 +339,7 @@ fun PersonDetailScreen(
                                     ) {
                                         Icon(
                                             Icons.Default.Call,
-                                            contentDescription = "Call ${person.name}",
+                                            contentDescription = stringResource(R.string.detail_call_cd, person.name),
                                             tint = MaterialTheme.colorScheme.primary,
                                         )
                                     }
@@ -343,9 +351,9 @@ fun PersonDetailScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            DetailMetricBox("District", person.district.ifBlank { "—" }, Modifier.weight(1f))
-                            DetailMetricBox("Taluka", person.taluka.ifBlank { "—" }, Modifier.weight(1f))
-                            DetailMetricBox("Village", person.village.ifBlank { "—" }, Modifier.weight(1f))
+                            DetailMetricBox(stringResource(R.string.common_district), person.district.ifBlank { "—" }, Modifier.weight(1f))
+                            DetailMetricBox(stringResource(R.string.common_taluka), person.taluka.ifBlank { "—" }, Modifier.weight(1f))
+                            DetailMetricBox(stringResource(R.string.common_village), person.village.ifBlank { "—" }, Modifier.weight(1f))
                         }
 
                         Row(
@@ -366,7 +374,7 @@ fun PersonDetailScreen(
                                 Spacer(Modifier.width(10.dp))
                                 Column {
                                 Text(
-                                        text = "Bank Account No",
+                                        text = stringResource(R.string.common_bank_account_no),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -387,13 +395,19 @@ fun PersonDetailScreen(
                                     IconButton(onClick = { showFullAccount = !showFullAccount }) {
                                         Icon(
                                             imageVector = if (showFullAccount) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                            contentDescription = if (showFullAccount) "Hide account number" else "Show account number",
+                                            contentDescription = if (showFullAccount) {
+                                                stringResource(R.string.detail_hide_account_cd)
+                                            } else {
+                                                stringResource(R.string.detail_show_account_cd)
+                                            },
                                         )
                                     }
                                     IconButton(
-                                        onClick = { copyText(context, "Bank Account", person.bankAccountNumber) },
+                                        onClick = {
+                                            copyText(context, context.getString(R.string.common_bank_account), person.bankAccountNumber)
+                                        },
                                     ) {
-                                        Icon(Icons.Default.ContentCopy, contentDescription = "Copy bank account number")
+                                        Icon(Icons.Default.ContentCopy, contentDescription = stringResource(R.string.detail_copy_account_cd))
                                     }
                                 }
                             }
@@ -417,7 +431,7 @@ fun PersonDetailScreen(
                                 Spacer(Modifier.width(10.dp))
                                 Column {
                                     Text(
-                                        text = "Aadhaar Card No",
+                                        text = stringResource(R.string.common_aadhaar_card_no),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -438,13 +452,19 @@ fun PersonDetailScreen(
                                     IconButton(onClick = { showFullAadhaar = !showFullAadhaar }) {
                                         Icon(
                                             imageVector = if (showFullAadhaar) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                            contentDescription = if (showFullAadhaar) "Hide Aadhaar number" else "Show Aadhaar number",
+                                            contentDescription = if (showFullAadhaar) {
+                                                stringResource(R.string.detail_hide_aadhaar_cd)
+                                            } else {
+                                                stringResource(R.string.detail_show_aadhaar_cd)
+                                            },
                                         )
                                     }
                                     IconButton(
-                                        onClick = { copyText(context, "Aadhaar Card No", person.aadhaarNumber) },
+                                        onClick = {
+                                            copyText(context, context.getString(R.string.common_aadhaar_card_no), person.aadhaarNumber)
+                                        },
                                     ) {
-                                        Icon(Icons.Default.ContentCopy, contentDescription = "Copy Aadhaar card number")
+                                        Icon(Icons.Default.ContentCopy, contentDescription = stringResource(R.string.detail_copy_aadhaar_cd))
                                     }
                                 }
                             }
@@ -462,7 +482,7 @@ fun PersonDetailScreen(
                             ) {
                                 Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Print Dossier")
+                                Text(stringResource(R.string.detail_print_dossier))
                             }
                             FilledTonalButton(
                                 onClick = {
@@ -475,7 +495,7 @@ fun PersonDetailScreen(
                             ) {
                                 Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Export PDF")
+                                Text(stringResource(R.string.detail_export_pdf))
                             }
                         }
 
@@ -491,54 +511,82 @@ fun PersonDetailScreen(
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = if (count712 + count8A > 0) {
-                                    "7/12 ($count712) & 8A ($count8A) Land Records"
+                                    stringResource(R.string.detail_land_records_counts, count712, count8A)
                                 } else {
-                                    "Show / Add 7/12 & 8A Land Records"
+                                    stringResource(R.string.detail_land_records_empty)
                                 }
                             )
                         }
                     }
                 }
 
-                // Bank Passbook Card
+                val notAddedText = stringResource(R.string.detail_not_added)
+
+                // Photo Card
+                val photoTitle = stringResource(R.string.common_photo)
                 PrimaryAttachmentCard(
-                    sectionTitle = "Bank Passbook",
-                    emptyMessage = "Not added",
+                    sectionTitle = photoTitle,
+                    emptyMessage = notAddedText,
+                    storedPath = person.photoPath,
+                    personName = person.name,
+                    exportFileBase = "${MediaStorageManager.sanitizeSegment(person.name)}_photo",
+                    viewModel = viewModel,
+                    onView = { path, mime ->
+                        onOpenDocumentViewer("${person.name} — $photoTitle", path, mime)
+                    },
+                    onExport = { path, suggestedName ->
+                        pendingExportPath = path
+                        pendingExportLabel = photoTitle
+                        exportSingleDocLauncher.launch(suggestedName)
+                    },
+                    onShare = { path, mime ->
+                        viewModel.shareStoredFile(context, path, mime, "${person.name} $photoTitle")
+                    },
+                    contentScale = ContentScale.Fit,
+                    testTagPrefix = "detail_photo",
+                )
+
+                // Bank Passbook Card
+                val passbookTitle = stringResource(R.string.common_bank_passbook)
+                PrimaryAttachmentCard(
+                    sectionTitle = passbookTitle,
+                    emptyMessage = notAddedText,
                     storedPath = person.passbookPath,
                     personName = person.name,
                     exportFileBase = "${MediaStorageManager.sanitizeSegment(person.name)}_passbook",
                     viewModel = viewModel,
                     onView = { path, mime ->
-                        onOpenDocumentViewer("${person.name} — Bank Passbook", path, mime)
+                        onOpenDocumentViewer("${person.name} — $passbookTitle", path, mime)
                     },
                     onExport = { path, suggestedName ->
                         pendingExportPath = path
-                        pendingExportLabel = "Bank Passbook"
+                        pendingExportLabel = passbookTitle
                         exportSingleDocLauncher.launch(suggestedName)
                     },
                     onShare = { path, mime ->
-                        viewModel.shareStoredFile(context, path, mime, "${person.name} Bank Passbook")
+                        viewModel.shareStoredFile(context, path, mime, "${person.name} $passbookTitle")
                     },
                 )
 
                 // Aadhaar Card Card
+                val aadhaarTitle = stringResource(R.string.common_aadhaar_card)
                 PrimaryAttachmentCard(
-                    sectionTitle = "Aadhaar Card",
-                    emptyMessage = "Not added",
+                    sectionTitle = aadhaarTitle,
+                    emptyMessage = notAddedText,
                     storedPath = person.aadhaarPath,
                     personName = person.name,
                     exportFileBase = "${MediaStorageManager.sanitizeSegment(person.name)}_aadhaar",
                     viewModel = viewModel,
                     onView = { path, mime ->
-                        onOpenDocumentViewer("${person.name} — Aadhaar Card", path, mime)
+                        onOpenDocumentViewer("${person.name} — $aadhaarTitle", path, mime)
                     },
                     onExport = { path, suggestedName ->
                         pendingExportPath = path
-                        pendingExportLabel = "Aadhaar Card"
+                        pendingExportLabel = aadhaarTitle
                         exportSingleDocLauncher.launch(suggestedName)
                     },
                     onShare = { path, mime ->
-                        viewModel.shareStoredFile(context, path, mime, "${person.name} Aadhaar Card")
+                        viewModel.shareStoredFile(context, path, mime, "${person.name} $aadhaarTitle")
                     },
                 )
 
@@ -561,7 +609,7 @@ fun PersonDetailScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "Other Documents (${record.documents.size})",
+                                text = stringResource(R.string.detail_other_documents_count, record.documents.size),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.primary,
                             )
@@ -569,13 +617,13 @@ fun PersonDetailScreen(
                                 onClick = { showAddTitledDocDialog = true },
                                 modifier = Modifier.testTag("detail_import_doc_button"),
                             ) {
-                                Icon(Icons.Default.Add, contentDescription = "Add document")
+                                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.detail_add_document_cd))
                             }
                         }
 
                         if (record.documents.isEmpty()) {
                             Text(
-                                text = "No documents",
+                                text = stringResource(R.string.detail_no_documents),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -662,12 +710,12 @@ fun PersonDetailScreen(
     docPendingRename?.let { doc ->
         AlertDialog(
             onDismissRequest = { docPendingRename = null },
-            title = { Text("Rename Document") },
+            title = { Text(stringResource(R.string.detail_rename_doc_title)) },
             text = {
                 OutlinedTextField(
                     value = renameText,
                     onValueChange = { renameText = it },
-                    label = { Text("Document Title") },
+                    label = { Text(stringResource(R.string.detail_doc_title_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -679,12 +727,12 @@ fun PersonDetailScreen(
                         docPendingRename = null
                     },
                 ) {
-                    Text("Save")
+                    Text(stringResource(R.string.common_save))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { docPendingRename = null }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.common_cancel))
                 }
             },
         )
@@ -693,8 +741,8 @@ fun PersonDetailScreen(
     if (showDeletePersonDialog && record != null) {
         AlertDialog(
             onDismissRequest = { showDeletePersonDialog = false },
-            title = { Text("Delete ${record.person.name}?") },
-            text = { Text("All personal details, passbook, Aadhaar card, and attached documents will be permanently deleted.") },
+            title = { Text(stringResource(R.string.detail_delete_person_title, record.person.name)) },
+            text = { Text(stringResource(R.string.detail_delete_person_message)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -702,12 +750,12 @@ fun PersonDetailScreen(
                         viewModel.deletePerson(record, onDeleted = onNavigateBack)
                     },
                 ) {
-                    Text("Delete")
+                    Text(stringResource(R.string.common_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeletePersonDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.common_cancel))
                 }
             },
         )
@@ -716,8 +764,8 @@ fun PersonDetailScreen(
     docPendingDelete?.let { doc ->
         AlertDialog(
             onDismissRequest = { docPendingDelete = null },
-            title = { Text("Remove Document?") },
-            text = { Text("Remove \"${doc.title}\" from this person's record?") },
+            title = { Text(stringResource(R.string.detail_remove_doc_title)) },
+            text = { Text(stringResource(R.string.detail_remove_doc_message, doc.title)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -725,12 +773,12 @@ fun PersonDetailScreen(
                         docPendingDelete = null
                     },
                 ) {
-                    Text("Remove")
+                    Text(stringResource(R.string.common_remove))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { docPendingDelete = null }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.common_cancel))
                 }
             },
         )
@@ -748,6 +796,8 @@ private fun PrimaryAttachmentCard(
     onView: (path: String, mimeType: String) -> Unit,
     onExport: (path: String, suggestedName: String) -> Unit,
     onShare: (path: String, mimeType: String) -> Unit,
+    contentScale: ContentScale = ContentScale.Crop,
+    testTagPrefix: String? = null,
 ) {
     val file = remember(storedPath) { viewModel.mediaStorage.resolveSafeFile(storedPath) }
     val isPdf = remember(storedPath) { storedPath?.endsWith(".pdf", ignoreCase = true) == true }
@@ -794,7 +844,7 @@ private fun PrimaryAttachmentCard(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("$personName — $sectionTitle.pdf", style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    text = "PDF • ${formatFileSize(file.length())} • Tap to preview",
+                                    text = stringResource(R.string.detail_pdf_tap_preview, formatFileSize(file.length())),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -804,31 +854,43 @@ private fun PrimaryAttachmentCard(
                 } else {
                     AsyncImage(
                         model = file,
-                        contentDescription = "$sectionTitle image",
-                        contentScale = ContentScale.Crop,
+                        contentDescription = stringResource(R.string.common_image_cd, sectionTitle),
+                        contentScale = contentScale,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(190.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .clickable { onView(storedPath, mimeType) },
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .clickable { onView(storedPath, mimeType) }
+                            .then(
+                                if (testTagPrefix != null) Modifier.testTag("${testTagPrefix}_image")
+                                else Modifier
+                            ),
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { onView(storedPath, mimeType) }) {
-                        Text("View Full")
+                    OutlinedButton(
+                        onClick = { onView(storedPath, mimeType) },
+                        modifier = if (testTagPrefix != null) Modifier.testTag("${testTagPrefix}_view_btn") else Modifier,
+                    ) {
+                        Text(stringResource(R.string.detail_view_full))
                     }
                     OutlinedButton(
                         onClick = {
                             val ext = file.extension.ifBlank { if (isPdf) "pdf" else "jpg" }
                             onExport(storedPath, "$exportFileBase.$ext")
                         },
+                        modifier = if (testTagPrefix != null) Modifier.testTag("${testTagPrefix}_export_btn") else Modifier,
                     ) {
                         Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Export")
+                        Text(stringResource(R.string.common_export))
                     }
-                    IconButton(onClick = { onShare(storedPath, mimeType) }) {
-                        Icon(Icons.Default.Share, contentDescription = "Share $sectionTitle")
+                    IconButton(
+                        onClick = { onShare(storedPath, mimeType) },
+                        modifier = if (testTagPrefix != null) Modifier.testTag("${testTagPrefix}_share_btn") else Modifier,
+                    ) {
+                        Icon(Icons.Default.Share, contentDescription = stringResource(R.string.common_share_cd, sectionTitle))
                     }
                 }
             } else {
@@ -913,25 +975,30 @@ private fun DocumentRowCard(
                     text = doc.title,
                     style = MaterialTheme.typography.titleSmall,
                 )
+                val typeLabel = if (doc.isPdf) {
+                    stringResource(R.string.common_pdf_document)
+                } else {
+                    stringResource(R.string.common_image)
+                }
                 Text(
-                    text = "${if (doc.isPdf) "PDF Document" else "Image"} • ${formatFileSize(doc.fileSizeBytes)}",
+                    text = "$typeLabel • ${formatFileSize(doc.fileSizeBytes)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             IconButton(onClick = onRename) {
-                Icon(Icons.Default.Edit, contentDescription = "Rename ${doc.title}")
+                Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.common_rename_cd, doc.title))
             }
             IconButton(onClick = onExport) {
-                Icon(Icons.Default.Download, contentDescription = "Export ${doc.title}")
+                Icon(Icons.Default.Download, contentDescription = stringResource(R.string.common_export_cd, doc.title))
             }
             IconButton(onClick = onShare) {
-                Icon(Icons.Default.Share, contentDescription = "Share ${doc.title}")
+                Icon(Icons.Default.Share, contentDescription = stringResource(R.string.common_share_cd, doc.title))
             }
             IconButton(onClick = onDelete) {
                 Icon(
                     Icons.Default.Delete,
-                    contentDescription = "Delete ${doc.title}",
+                    contentDescription = stringResource(R.string.common_delete_cd, doc.title),
                     tint = MaterialTheme.colorScheme.error,
                 )
             }
@@ -942,5 +1009,5 @@ private fun DocumentRowCard(
 private fun copyText(context: Context, label: String, value: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     clipboard?.setPrimaryClip(ClipData.newPlainText(label, value))
-    Toast.makeText(context, "$label copied", Toast.LENGTH_SHORT).show()
+    Toast.makeText(context, context.getString(R.string.common_copied, label), Toast.LENGTH_SHORT).show()
 }

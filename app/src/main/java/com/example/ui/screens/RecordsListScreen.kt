@@ -84,6 +84,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -181,7 +182,7 @@ fun RecordsListScreen(
                 TopAppBar(
                     title = {
                         Text(
-                            text = "${selectedIds.size} selected",
+                            text = stringResource(R.string.records_selected_count, selectedIds.size),
                             style = MaterialTheme.typography.titleLarge,
                         )
                     },
@@ -190,7 +191,7 @@ fun RecordsListScreen(
                             onClick = { viewModel.toggleListSelectionMode(false) },
                             modifier = Modifier.testTag("close_selection_button"),
                         ) {
-                            Icon(Icons.Default.Close, contentDescription = "Exit selection mode")
+                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.records_exit_selection))
                         }
                     },
                     actions = {
@@ -198,7 +199,7 @@ fun RecordsListScreen(
                             onClick = { viewModel.selectAllVisibleInList() },
                             modifier = Modifier.testTag("select_all_list_button"),
                         ) {
-                            Icon(Icons.Default.SelectAll, contentDescription = "Select all visible records")
+                            Icon(Icons.Default.SelectAll, contentDescription = stringResource(R.string.records_select_all_visible))
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -211,11 +212,15 @@ fun RecordsListScreen(
                     title = {
                         Column {
                             Text(
-                                text = "RecordVault",
+                                text = stringResource(R.string.app_name),
                                 style = MaterialTheme.typography.titleLarge,
                             )
                             Text(
-                                text = "${allRecords.size} stored ${if (allRecords.size == 1) "record" else "records"}",
+                                text = if (allRecords.size == 1) {
+                                    stringResource(R.string.records_stored_one, allRecords.size)
+                                } else {
+                                    stringResource(R.string.records_stored_other, allRecords.size)
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -232,14 +237,14 @@ fun RecordsListScreen(
                             ) {
                                 Icon(
                                     Icons.Default.PictureAsPdf,
-                                    contentDescription = "Export People Summary PDF (Text Only)",
+                                    contentDescription = stringResource(R.string.records_export_text_pdf_cd),
                                 )
                             }
                             IconButton(
                                 onClick = { viewModel.toggleListSelectionMode(true) },
                                 modifier = Modifier.testTag("toggle_multi_select_button"),
                             ) {
-                                Icon(Icons.Default.Checklist, contentDescription = "Select multiple records")
+                                Icon(Icons.Default.Checklist, contentDescription = stringResource(R.string.records_select_multiple))
                             }
                         }
                     },
@@ -251,7 +256,7 @@ fun RecordsListScreen(
                 ExtendedFloatingActionButton(
                     onClick = onAddPerson,
                     icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                    text = { Text("Add Person") },
+                    text = { Text(stringResource(R.string.records_add_person)) },
                     modifier = Modifier.testTag("add_person_fab"),
                 )
             }
@@ -280,7 +285,7 @@ fun RecordsListScreen(
                         ) {
                             Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Print", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.common_print), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                         }
                         FilledTonalButton(
                             onClick = {
@@ -295,7 +300,7 @@ fun RecordsListScreen(
                         ) {
                             Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Text PDF", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.records_text_pdf), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                         }
                         FilledTonalButton(
                             onClick = {
@@ -310,7 +315,7 @@ fun RecordsListScreen(
                         ) {
                             Icon(Icons.Default.FolderZip, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("ZIP", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.common_zip), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                         }
                         OutlinedButton(
                             onClick = {
@@ -326,7 +331,7 @@ fun RecordsListScreen(
                         ) {
                             Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Tree", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.records_tree), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -350,19 +355,19 @@ fun RecordsListScreen(
                     onValueChange = viewModel::updateSearchQuery,
                     placeholder = {
                         Text(
-                            "Search name, phone, village, bank/Aadhaar...",
+                            stringResource(R.string.records_search_hint),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = stringResource(R.string.common_search)) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
                             IconButton(
                                 onClick = { viewModel.updateSearchQuery("") },
                                 modifier = Modifier.testTag("clear_search_button"),
                             ) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear search")
+                                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_clear_search))
                             }
                         }
                     },
@@ -396,7 +401,7 @@ fun RecordsListScreen(
                                 viewModel.selectDistrictFilter(null)
                                 viewModel.selectTalukaFilter(null)
                             },
-                            label = { Text("All (${allRecords.size})") },
+                            label = { Text(stringResource(R.string.common_all_count, allRecords.size)) },
                             modifier = Modifier.testTag("filter_all_chip"),
                         )
                         filterTalukas.forEach { taluka ->
@@ -411,7 +416,7 @@ fun RecordsListScreen(
                                 FilterChip(
                                     selected = selectedDistrict.equals(district, ignoreCase = true),
                                     onClick = { viewModel.selectDistrictFilter(district) },
-                                    label = { Text("$district Dist.") },
+                                    label = { Text(stringResource(R.string.records_district_suffix, district)) },
                                 )
                             }
                         }
@@ -483,9 +488,9 @@ fun RecordsListScreen(
     pendingDeleteTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { pendingDeleteTarget = null },
-            title = { Text("Delete Record?") },
+            title = { Text(stringResource(R.string.records_delete_dialog_title)) },
             text = {
-                Text("Remove ${target.person.name} and all attached photos and documents from this device? This cannot be undone.")
+                Text(stringResource(R.string.records_delete_dialog_message, target.person.name))
             },
             confirmButton = {
                 Button(
@@ -495,12 +500,12 @@ fun RecordsListScreen(
                     },
                     modifier = Modifier.testTag("confirm_delete_person_button"),
                 ) {
-                    Text("Delete")
+                    Text(stringResource(R.string.common_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { pendingDeleteTarget = null }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.common_cancel))
                 }
             },
         )
@@ -567,6 +572,7 @@ private fun PersonRecordCard(
     var menuExpanded by remember { mutableStateOf(false) }
 
     val totalDocs = record.documents.size +
+        (if (!person.photoPath.isNullOrBlank()) 1 else 0) +
         (if (!person.passbookPath.isNullOrBlank()) 1 else 0) +
         (if (!person.aadhaarPath.isNullOrBlank()) 1 else 0)
     val locationLine = listOf(person.village, person.taluka, person.district)
@@ -718,16 +724,22 @@ private fun PersonRecordCard(
                                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
                             )
                             Spacer(Modifier.width(4.dp))
+                            val summaryText = buildList {
+                                if (!person.photoPath.isNullOrBlank()) add(stringResource(R.string.common_photo))
+                                if (!person.passbookPath.isNullOrBlank()) add(stringResource(R.string.common_passbook))
+                                if (!person.aadhaarPath.isNullOrBlank()) add(stringResource(R.string.common_aadhaar))
+                                if (record.documents.isNotEmpty()) {
+                                    add(
+                                        if (record.documents.size == 1) {
+                                            stringResource(R.string.records_doc_one, record.documents.size)
+                                        } else {
+                                            stringResource(R.string.records_doc_other, record.documents.size)
+                                        }
+                                    )
+                                }
+                            }.joinToString(" • ")
                             Text(
-                                text = buildString {
-                                    val parts = mutableListOf<String>()
-                                    if (!person.passbookPath.isNullOrBlank()) parts.add("Passbook")
-                                    if (!person.aadhaarPath.isNullOrBlank()) parts.add("Aadhaar")
-                                    if (record.documents.isNotEmpty()) {
-                                        parts.add("${record.documents.size} doc${if (record.documents.size > 1) "s" else ""}")
-                                    }
-                                    append(parts.joinToString(" • "))
-                                },
+                                text = summaryText,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                             )
@@ -742,14 +754,17 @@ private fun PersonRecordCard(
                         onClick = { menuExpanded = true },
                         modifier = Modifier.testTag("card_menu_${person.id}"),
                     ) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "More actions for ${person.name}")
+                        Icon(
+                            Icons.Default.MoreVert,
+                            contentDescription = stringResource(R.string.common_more_actions_for, person.name),
+                        )
                     }
                     DropdownMenu(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false },
                     ) {
                         DropdownMenuItem(
-                            text = { Text("7/12 & 8A Records") },
+                            text = { Text(stringResource(R.string.records_menu_land)) },
                             leadingIcon = { Icon(Icons.Default.Landscape, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
@@ -757,7 +772,7 @@ private fun PersonRecordCard(
                             },
                         )
                         DropdownMenuItem(
-                            text = { Text("Edit") },
+                            text = { Text(stringResource(R.string.common_edit)) },
                             leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
@@ -765,7 +780,7 @@ private fun PersonRecordCard(
                             },
                         )
                         DropdownMenuItem(
-                            text = { Text("Print Dossier") },
+                            text = { Text(stringResource(R.string.records_menu_print_dossier)) },
                             leadingIcon = { Icon(Icons.Default.Print, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
@@ -773,7 +788,7 @@ private fun PersonRecordCard(
                             },
                         )
                         DropdownMenuItem(
-                            text = { Text("Delete") },
+                            text = { Text(stringResource(R.string.common_delete)) },
                             leadingIcon = {
                                 Icon(
                                     Icons.Default.Delete,
@@ -810,7 +825,7 @@ private fun EmptyRecordsView(
         if (!isSearching) {
             Image(
                 painter = painterResource(id = R.drawable.img_empty_records),
-                contentDescription = "Empty records illustration",
+                contentDescription = stringResource(R.string.records_empty_illustration_cd),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .widthIn(max = 260.dp)
@@ -819,7 +834,7 @@ private fun EmptyRecordsView(
             )
             Spacer(Modifier.height(20.dp))
             Text(
-                text = "No records yet",
+                text = stringResource(R.string.records_empty_title),
                 style = MaterialTheme.typography.headlineSmall,
                 textAlign = TextAlign.Center,
             )
@@ -830,7 +845,7 @@ private fun EmptyRecordsView(
             ) {
                 Icon(Icons.Default.Add, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Add First Person")
+                Text(stringResource(R.string.records_empty_add_first))
             }
             Spacer(Modifier.height(10.dp))
             FilledTonalButton(
@@ -839,7 +854,7 @@ private fun EmptyRecordsView(
             ) {
                 Icon(Icons.Default.Restore, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Restore Backup (.zip)")
+                Text(stringResource(R.string.records_empty_restore))
             }
         } else {
             Icon(
@@ -850,13 +865,13 @@ private fun EmptyRecordsView(
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                text = "No matching records",
+                text = stringResource(R.string.records_no_matches),
                 style = MaterialTheme.typography.titleLarge,
             )
             Spacer(Modifier.height(16.dp))
             AssistChip(
                 onClick = onClearFilters,
-                label = { Text("Clear Search & Filters") },
+                label = { Text(stringResource(R.string.records_clear_filters)) },
             )
         }
     }
